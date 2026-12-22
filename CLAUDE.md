@@ -36,6 +36,13 @@ TypeScript is held at 6.0 because `typescript-eslint` does not yet support 7.
 
 Run lint and build before committing.
 
+## Git workflow
+
+- Commit and push only when the owner asks.
+- Work goes straight to `main`, with no feature branches or pull requests unless asked. Every push to `main` is a production release, so run lint and build first.
+- The owner's GitHub username is `AadityaBhure`; the commit identity is set in this repository's local Git config.
+- Never force push.
+
 ## Architecture conventions
 
 - `src/pages/` holds screens, `src/components/` their parts, `src/styles/` the CSS. There is no router yet; add one only when a second page exists.
