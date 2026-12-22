@@ -1,0 +1,329 @@
+/* Layout: the doorway stands above its threshold line; the title rests on the floor below. */
+.home {
+  --hall-height: max(100svh, 36rem);
+  --threshold: calc(var(--hall-height) * 0.535);
+  --door-height: calc(var(--hall-height) * 0.39);
+  --edge: clamp(1.25rem, 3.2vw, 3rem);
+  --top-bar: 5rem;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--hall-height);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Backdrop ----------------------------------------------------------------- */
+
+.hall {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.hall__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 2.6s ease;
+}
+
+.hall[data-lit] .hall__canvas {
+  opacity: 1;
+}
+
+/* Positions the opening for the renderer, and stands in for it without WebGL2. */
+.hall__doorway {
+  position: absolute;
+  top: calc(var(--threshold) - var(--door-height));
+  left: 50%;
+  width: calc(var(--door-height) * 0.48);
+  height: var(--door-height);
+  translate: -50% 0;
+  background: linear-gradient(#8d8d8d, #d8d8d6 62%, #6f6f70);
+  box-shadow:
+    0 0 1.5rem rgb(255 255 255 / 16%),
+    0 0 9rem rgb(255 255 255 / 10%);
+  animation:
+    fade 2.6s ease both,
+    breathe 9s ease-in-out infinite;
+}
+
+.hall__doorway::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: -40%;
+  width: 180%;
+  height: 45%;
+  background: radial-gradient(50% 100% at 50% 0, rgb(255 255 255 / 16%), transparent);
+}
+
+.hall[data-lit] .hall__doorway {
+  visibility: hidden;
+}
+
+/* Film grain: one static noise tile, nudged in steps. */
+.grain {
+  position: fixed;
+  inset: -12rem;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.9s steps(1) infinite;
+}
+
+/* Header and footer -------------------------------------------------------- */
+
+.bar {
+  font-size: clamp(0.6875rem, 0.45vw, 0.8125rem);
+  font-weight: 450;
+  letter-spacing: 0.28em;
+  line-height: 1.8;
+  color: var(--ash);
+  --delay: 1.7s;
+}
+
+.bar--top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  height: var(--top-bar);
+  padding: env(safe-area-inset-top) var(--edge) 0;
+}
+
+.bar--top > :first-child {
+  color: var(--light);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9em;
+}
+
+.status__dot {
+  position: relative;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--light);
+  animation: pulse 3.2s ease-in-out infinite;
+}
+
+.status__dot::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 3.2s ease-out infinite;
+}
+
+.bar--bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin-top: auto;
+  padding: 0.5rem var(--edge) calc(1.1rem + env(safe-area-inset-bottom));
+}
+
+.bar__start {
+  grid-column: 1;
+}
+
+.bar__end {
+  grid-column: 3;
+  justify-self: end;
+  text-align: right;
+}
+
+.github {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: var(--ash);
+  transition:
+    color 0.4s ease,
+    border-color 0.4s ease,
+    translate 0.4s ease;
+}
+
+.github:hover,
+.github:focus-visible {
+  color: var(--light);
+  border-color: rgb(255 255 255 / 28%);
+  translate: 0 -2px;
+}
+
+/* Title -------------------------------------------------------------------- */
+
+.title {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Starts just under the threshold, so the doorway stands on the wordmark. */
+  margin-top: calc(var(--threshold) - var(--top-bar) + var(--hall-height) * 0.028);
+  padding: 0 var(--edge) 1rem;
+  text-align: center;
+}
+
+/* A soft pool of shadow keeps the type clear of the floor reflection. */
+.title::before {
+  content: '';
+  position: absolute;
+  inset: -1rem 0 0;
+  z-index: -1;
+  background: radial-gradient(34rem 55% at 50% 45%, rgb(3 3 4 / 62%), transparent);
+}
+
+.title__name {
+  font-size: min(12.4vw, 12.5svh, 11rem);
+  font-stretch: 125%;
+  font-weight: 250;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  /* Balances the trailing letter space so the word sits on the centre line. */
+  padding-left: 0.2em;
+  color: var(--light);
+  text-shadow: 0 0 2.5rem rgb(0 0 0 / 70%);
+  --delay: 0.5s;
+}
+
+.title__subtitle {
+  margin-top: clamp(0.75rem, 1.8svh, 1.4rem);
+  font-size: clamp(0.7rem, 0.5rem + 0.4vw, 1.1rem);
+  font-stretch: 112%;
+  font-weight: 400;
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  text-transform: uppercase;
+  color: var(--light);
+  text-shadow: 0 0 1rem #000;
+  --delay: 1s;
+}
+
+.title__text {
+  max-width: 36em;
+  margin-top: clamp(0.8rem, 2.2svh, 1.6rem);
+  font-size: clamp(0.8125rem, 0.6rem + 0.3vw, 1.125rem);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: var(--bone);
+  text-shadow: 0 0 1rem #000;
+  --delay: 1.3s;
+}
+
+.reveal {
+  animation: reveal 1.8s cubic-bezier(0.2, 0.6, 0.2, 1) var(--delay, 0s) both;
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    font-size: 0.625rem;
+  }
+
+  .bar--bottom {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0.25rem;
+  }
+
+  .bar__start,
+  .bar__end,
+  .github {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: center;
+    text-align: center;
+  }
+
+  .github {
+    order: -1;
+  }
+
+  .title__subtitle {
+    letter-spacing: 0.36em;
+    padding-left: 0.36em;
+  }
+}
+
+/* Motion ------------------------------------------------------------------- */
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 0.6rem;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    filter: brightness(1.1);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0.8;
+    scale: 0.5;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 1.4;
+  }
+}
+
+@keyframes grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(-53px, 31px);
+  }
+  25% {
+    transform: translate(29px, -67px);
+  }
+  37% {
+    transform: translate(-71px, -23px);
+  }
+  50% {
+    transform: translate(61px, 47px);
+  }
+  62% {
+    transform: translate(-19px, 73px);
+  }
+  75% {
+    transform: translate(79px, -11px);
+  }
+  87% {
+    transform: translate(-37px, -59px);
+  }
+}

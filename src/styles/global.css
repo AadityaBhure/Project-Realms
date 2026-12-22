@@ -1,0 +1,53 @@
+:root {
+  --void: #060607;
+  --stone: #161618;
+  --ash: #98989a;
+  --bone: #c8c8c6;
+  --light: #f1f1ee;
+
+  --font: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+
+  color-scheme: dark;
+  background: var(--void);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+p {
+  margin: 0;
+}
+
+body {
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 1px solid var(--light);
+  outline-offset: 3px;
+}
+
+noscript {
+  display: block;
+  padding: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
