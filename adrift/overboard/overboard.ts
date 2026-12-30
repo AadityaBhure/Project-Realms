@@ -29,6 +29,8 @@ export interface Rest {
   note(text: string): void
   /** Throws up water at a place in the world, 0 to 1. */
   splash(at: Vector, hard: number, moves: Vector): void
+  /** The nearest place to swim that is free of rocks. */
+  clear(x: number, z: number): [number, number]
   /** Wets the deck, at a place on board, with so many litres. */
   drips(x: number, z: number, litres: number): void
 }
@@ -74,7 +76,7 @@ export function createOverboard(context: Context, bench: Bench, hands: Hands, re
       return hull.place(v).map((c, i) => (c - was[i] - before!.at[i]) / tick) as Vector
     },
   }
-  const sea: Sea = { height: (x, z) => bench.water(x, z), flows: (x, z) => bench.flows(x, z) }
+  const sea: Sea = { height: (x, z) => bench.water(x, z), flows: (x, z) => bench.flows(x, z), clear: rest.clear }
 
   function goes(way: Vector, far: number, thrown: boolean) {
     const { drive } = things

@@ -13,6 +13,8 @@ import type { Trail } from './boat/trail.ts'
 import { createTrail } from './boat/trail.ts'
 import { createWalker } from './boat/walker.ts'
 import { createYacht } from './boat/yacht.ts'
+import { createFinds } from './finds/finds.ts'
+import { createShore } from './finds/shore.ts'
 import { createFishing } from './fishing/fishing.ts'
 import type { Gadget } from './hands/hands.ts'
 import { createHands } from './hands/hands.ts'
@@ -82,6 +84,7 @@ async function start(page: Page, context: Context) {
     wet: weather.wet, live: music.live, tv: music.tv(context, picture.studio),
   })
   context.hollow = ship.hollow
+  const shore = (context.shore = createShore())
   weather.shelter(ship)
   magic.prepare()
 
@@ -124,19 +127,23 @@ async function start(page: Page, context: Context) {
   const hands = together(createHands(bench, probes, gadgets))
   const pastimes = createPastimes(context, bench, hands, probes, () => weather.name)
   const fishing = createFishing(context, bench, hands, pastimes.kitchen, weather.landed)
+  const finds = createFinds(context, shore, bench, hands, {
+    full: () => fishing.holding || pastimes.holding, note: pastimes.note, splash: weather.splash, sight: () => weather.now.sight,
+  })
   const overboard = createOverboard(context, bench, hands, {
     full: () => fishing.holding || pastimes.holding,
     lose: pastimes.lose,
     anchored: () => pastimes.anchored,
     note: pastimes.note,
     splash: weather.splash,
+    clear: finds.clear,
     drips: weather.drips,
   })
   gadgets.push(...pastimes.gadgets)
   // The last is asked first: whoever swims can do nothing else.
-  for (const use of [music.use(bench, hands), pastimes.use, fishing.use, overboard.use]) hands.add(use)
-  heard.push(weather.sounds, magic.sounds, pastimes.sounds, fishing.sounds, overboard.sounds)
-  for (const it of [fishing, pastimes, overboard]) it.prepare()
+  for (const use of [music.use(bench, hands), pastimes.use, fishing.use, finds.use, overboard.use]) hands.add(use)
+  heard.push(weather.sounds, magic.sounds, pastimes.sounds, fishing.sounds, finds.sounds, overboard.sounds)
+  for (const it of [fishing, pastimes, finds, overboard]) it.prepare()
 
   let trail: Trail | null = null
   const steer = createHelm(things, body, ears)
@@ -152,6 +159,7 @@ async function start(page: Page, context: Context) {
   })
   const write = createWords(page, bench)
   world.controls(page, graphics.controls, (more) => {
+    finds.controls(page.tools, more)
     for (const it of [picture, fishing, pastimes, overboard, ears]) it.controls(more)
   })
   volume.button = page.buttons([['Back to the start', things.restart], ['Put everything back', hands.tidy], ['', volume.turn]])[2]
@@ -231,6 +239,7 @@ async function start(page: Page, context: Context) {
     picture.tell(t, body.y)
     timer.measure('clouds', () => weather.step(picture.clouds, moment, bench))
     magic.step(moment, bench)
+    finds.step(moment, now.sun)
     picture.studio.look.exposure = magic.exposure
     timer.measure('sky', magic.paint)
     music.look(view.halfAngle, picture.drawn)
@@ -244,15 +253,20 @@ async function start(page: Page, context: Context) {
     // Solid things first, then water and sky, then all that is seen through.
     sea.draw(surface, state, view, t, dt, {
       patch,
-      before: () => ship.draw(view, input.target?.act ? input.target.part ?? `part-${input.target.name}` : null),
+      before() {
+        ship.draw(view, input.target?.act ? input.target.part ?? `part-${input.target.name}` : null)
+        finds.solid(view)
+      },
       after() {
         stars.draw(view, now, picture.sky.candelas / Math.max(1e-3, own.stars), still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
+        finds.air(view)
         pastimes.draw(view)
         fishing.draw(view)
         weather.draw(view, t, dt)
         magic.draw(view, t)
         overboard.draw(view, dt)
         ship.drawGlass(view)
+        finds.held(view)
       },
     })
     timer.measure('finishing', () => picture.studio.finish(view, ship.hollow, dt))

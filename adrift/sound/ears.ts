@@ -86,6 +86,8 @@ export interface More {
   step(scene: Scene, here: Space): void
   /** Waves that struck the side since the last picture: where, and how hard, 0 to 1. Emptied once heard. */
   slaps?: { at: Vector; hard: number }[]
+  /** The horn begins to sound. */
+  horn?(): void
 }
 
 /** Something that goes on sounding, at a place. */
@@ -372,6 +374,7 @@ export function createEars(band: Band, more: More[]): Ears {
       return
     }
     if (horn) return
+    for (const one of more) one.horn?.()
     const c = context!
     const v = place(HORN, 'out', 'things', loud.horn, 2.2)
     v.level = 1

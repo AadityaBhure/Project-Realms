@@ -36,6 +36,8 @@ export interface Hull {
   moves(at: Vector): Vector
 }
 export interface Sea {
+  /** The nearest place to swim that is free of rocks. */
+  clear?(x: number, z: number): [number, number]
   height(x: number, z: number): number
   /** How the water itself moves to and fro, m/s. */
   flows(x: number, z: number): [number, number]
@@ -222,7 +224,9 @@ export function createSwimmer() {
         at = [at[0] + push[0] * by, at[1], at[2] + push[2] * by]
       }
       if (doing === 'swimming') {
-        const now = sea.height(at[0], at[2])
+        const [x, z] = sea.clear?.(at[0], at[2]) ?? [at[0], at[2]]
+        at = [x, at[1], z]
+        const now = sea.height(x, z)
         v[1] = dt > 0 ? (now - level) / dt : 0
         at[1] = now + high
       }

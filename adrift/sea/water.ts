@@ -110,7 +110,7 @@ void main() {
   gl_Position = uView * vec4(p, 1.0);
 }`
 
-const fragment = (surface: Surface, light: Light, hollow: Hollow) => /* glsl */ `
+const fragment = (surface: Surface, light: Light, hollow: Hollow, shore: string) => /* glsl */ `
 #define PIXELS
 in vec2 vRest;
 centroid in vec3 vWorld;
@@ -134,6 +134,7 @@ ${surface.glsl}
 uniform vec3 uHollow;
 uniform mat3 uHollowTurn;
 ${hollow.glsl}
+${shore}
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -217,6 +218,15 @@ void main() {
     reflected = mix(reflected, hull.rgb, hull.a);
   }
   if (dot(aboard, aboard) < 3600.0) sunny *= sunlit(aboard);
+#ifdef SHORES
+  float shore = 1e3;
+  if (uIsle.w + uPosts[0].w + uPosts[1].w > 0.0) {
+    vec2 off = vWorld.xz - uIsle.xy;
+    if (uIsle.w > 0.0 && dot(off, off) < uIsle.z * uIsle.z * 6.0) shore = offshore(off);
+    vec4 rock = mirroredShore(vWorld, normalize(r), sigma);
+    reflected = mix(reflected, rock.rgb, rock.a);
+  }
+#endif
 
   // Sun glitter: the share of tiny facets tilted to mirror the sun (Beckmann).
   vec3 h = normalize(v + SUN);
@@ -235,13 +245,28 @@ void main() {
   // Most of the sea's own blue is sunlight that went down and came back up. Without it, clouds would leave no shadow.
   body += SUNLIGHT * 1.9 * max(SUN.y, 0.0) * vec3(0.0025, 0.0145, 0.033) * shone * mix(0.5, 1.0, sunny);
 #endif
-
+#ifdef SHORES
+  // Close to rocks the bottom shows through, and the water between them is never quite clear.
+  if (shore < 60.0) body += vec3(0.022, 0.066, 0.056) * exp(-max(shore, 0.0) / 8.0) * (SUNSHINE * shone * 0.75 * max(SUN.y, 0.0) * mix(0.5, 1.0, sunny) + SKYLIGHT * 0.4);
+#endif
 
   // Water full of bubbles sends more light back, paler and greener.
   if (churn > 0.02) body += vec3(0.045, 0.125, 0.115) * smoothstep(0.02, 0.8, churn) * (SUNSHINE * shone * 0.7 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + SKYLIGHT * 0.45);
   vec3 lamps = vec3(0.0), shines = vec3(0.0);
+#ifdef SHORES
+  if (uLantern.w > 0.0) {
+    // A lighthouse lays a path on the water, as the sun does.
+    vec3 way = uLantern.xyz - vWorld;
+    vec3 l = normalize(way), half_ = normalize(v + l);
+    float up = max(dot(n, half_), 1e-3), steep = (1.0 - up * up) / (up * up);
+    float share = exp(-steep / rough) / (3.14159 * rough * up * up * up * up);
+    shines += vec3(1.0, 0.86, 0.6) * min(3.0, uLantern.w / (1.0 + dot(way, way) * 1.4e-5) * (0.02 + 0.98 * pow(1.0 - max(dot(v, half_), 0.0), 5.0)) * share / (4.0 * max(facing, 0.12)));
+  }
+#endif
   if (uLamps.x + uLamps.y + uLamps.z > 0.0 && dot(aboard, aboard) < 1444.0) {
-    lamplit(aboard, v * uHollowTurn, n * uHollowTurn, rough, lamps, shines);
+    vec3 own;
+    lamplit(aboard, v * uHollowTurn, n * uHollowTurn, rough, lamps, own);
+    shines += own;
     body += lamps * (vec3(0.006, 0.018, 0.019) + vec3(0.06, 0.11, 0.095) * smoothstep(0.02, 0.8, churn));
   }
 #ifdef UNDEVELOPED
@@ -282,6 +307,18 @@ void main() {
     vec2 q = vWorld.xz;
     foam = max(foam, smoothstep(1.02 - churn, 1.3 - churn * 0.9, lace(q, far)) * (0.35 + 0.65 * churn));
   }
+#ifdef SHORES
+  if (shore < 40.0) {
+    // Waves run up the rocks and break there: further out when they are high, and never everywhere at once.
+    float reach = 1.6 + 5.0 * uHeight, runs = noise(vWorld.xz * 0.09 + 3.0) * 0.7 + noise(vWorld.xz * 0.31) * 0.5;
+    float surf = smoothstep(reach * (0.55 + runs) + 1.6, 0.2, shore) * clamp(0.62 + 0.8 * vWorld.y / max(uHeight, 0.4) + 0.5 * runs, 0.35, 1.0) * clamp(0.55 + 0.5 * uHeight, 0.0, 1.0);
+    // What the last waves left drifts off as lace.
+    surf = max(surf, 0.55 * smoothstep(reach * 5.0 + 3.0, reach, shore) * smoothstep(0.35, 0.75, runs) * min(1.0, uHeight));
+    // Seen close by it is torn into lace, with dark water between.
+    float torn = mix(0.75 * noise(vWorld.xz * 1.9 + 5.0) + 0.45 * noise(vWorld.xz * 5.7), 0.6, smoothstep(90.0, 320.0, far));
+    foam = max(foam, smoothstep(1.0 - surf, 1.3 - 0.75 * surf, 0.55 * lace(vWorld.xz, far) + 0.5 * torn) * (0.3 + 0.7 * surf));
+  }
+#endif
   // Tumbling water is white all through, breaking up at its edges.
   if (tumbling > 0.0) foam = max(foam, smoothstep(0.25, 0.75, tumbling * 1.15 - 0.55 * (1.0 - lace(vRest * 1.6, far))) * 0.97);
   if (foam > 0.02 && far < 90.0) {
@@ -425,6 +462,7 @@ export function createWater(context: Context, start: Quality['mesh']) {
   const { gl } = context
   const light = lightOf(context)
   const hollow = hollowOf(context)
+  const { shore } = context
   const meshes = new Map<Quality['mesh'], { array: WebGLVertexArrayObject; perSector: number }>()
   function meshOf(kind: Quality['mesh']) {
     const known = meshes.get(kind)
@@ -452,7 +490,7 @@ export function createWater(context: Context, start: Quality['mesh']) {
   function prepare(surface: Surface) {
     if (shown === surface.glsl) return
     program?.dispose()
-    program = createProgram(gl, vertex(surface), fragment(surface, light, hollow))
+    program = createProgram(gl, vertex(surface), fragment(surface, light, hollow, shore ? `#define SHORES\n${shore.glsl}` : ''))
     shown = surface.glsl
   }
 
@@ -477,6 +515,7 @@ export function createWater(context: Context, start: Quality['mesh']) {
       gl.uniform4f(p.at('uRollAt'), roll?.x ?? 0, roll?.z ?? 0, roll?.size ?? 1, roll ? 1 : 0)
       if (roll) bindTexture(gl, 8, roll.texture)
       hollow.bind(p)
+      shore?.bind(p, gl)
       gl.uniform3fv(p.at('uHollow'), hollow.pose.at)
       gl.uniformMatrix3fv(p.at('uHollowTurn'), false, hollow.pose.turn)
       gl.uniform1f(p.at('uHidden'), Math.max(0.002, measuredSlope(wind) - surface.resolvedSlope))

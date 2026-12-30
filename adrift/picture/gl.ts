@@ -2,6 +2,7 @@
 
 import type { Light } from './light.ts'
 import type { Hollow } from '../sea/water.ts'
+import type { Shore } from '../finds/shore.ts'
 
 export type Gl = WebGL2RenderingContext
 
@@ -14,6 +15,8 @@ export interface Context {
   light?: Light
   /** The boat, to keep the water out of. Set it before the sea is built. */
   hollow?: Hollow
+  /** The nearest island, for the water around it. Set it before the sea is built. */
+  shore?: Shore
   /** Where the picture is drawn, if not straight onto the page. */
   frame?: WebGLFramebuffer
 }

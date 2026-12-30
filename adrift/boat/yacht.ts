@@ -162,6 +162,8 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
 
   /** Something that pulls at her from outside, such as an anchor: newtons in the world, and where it is made fast, ahead and up. */
   const tow = { force: [0, 0, 0] as [number, number, number], ahead: 0, up: 0 }
+  /** Rocks that she has run onto, in the same way. */
+  const rock = { force: [0, 0, 0] as [number, number, number], ahead: 0, up: 0 }
 
   const chance = () => (air.seed = (air.seed * 16807) % 2147483647) / 2147483647 - 0.5
 
@@ -264,7 +266,7 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
       return rudder
     },
     /** The wind over the deck's height, in the world, m/s. */
-    air, tow,
+    air, tow, rock,
     set power(to: number) {
       power = to
     },
@@ -391,12 +393,12 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
         const from = Math.atan2(Math.abs(ws), -wa)
         shove(lean, WIND.ahead - 0.18 * (from - Math.PI / 2) * LONG, WIND.up)
 
-        if (tow.force[0] || tow.force[1] || tow.force[2]) {
-          const [fx, fy, fz] = tow.force
+        for (const { force: [fx, fy, fz], ahead, up } of [tow, rock]) {
+          if (!fx && !fy && !fz) continue
           X += fx * ax + fz * az
-          shove(-fx * az + fz * ax, tow.ahead, tow.up)
+          shove(-fx * az + fz * ax, ahead, up)
           lift += fy
-          pitchTorque += fy * (tow.ahead - middle)
+          pitchTorque += fy * (ahead - middle)
         }
 
         // At speed she sinks into the trough of her own waves and lifts her bow.

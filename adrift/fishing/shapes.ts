@@ -29,7 +29,7 @@ export interface Shape {
   corners: Float32Array
   triangles: Uint16Array
 }
-function builder() {
+export function builder() {
   const corners: number[] = []
   const triangles: number[] = []
   const count = () => corners.length / NUMBERS
@@ -111,7 +111,7 @@ function builder() {
       }
     }
   }
-  return { sheet, lathe, wire, loop, box, done: (): Shape => ({ corners: new Float32Array(corners), triangles: new Uint16Array(triangles) }) }
+  return { sheet, lathe, wire, loop, box, count, done: (): Shape => ({ corners: new Float32Array(corners), triangles: new Uint16Array(triangles) }) }
 }
 
 /** The rod points along z, with its reel below it. */
