@@ -477,6 +477,12 @@ export function createFalling(fixed: Fixed[], moving: Fixed[]) {
   }
 
   return {
+    /** Puts something down where it was left. It comes to rest by itself. */
+    lay(b: Body, at: Vector, q: Quaternion) {
+      restore(b)
+      Object.assign(b, { at: [...at], q: [...q], since: [...at] })
+      settle(b)
+    },
     bodies, add: addBody, wake, stir, settle, hits,
     get contacts() {
       return contacts.length

@@ -133,11 +133,12 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   function glideFrom(secs: number) {
     glide = { from: [...eye], done: 0, secs }
   }
+  /** Where someone who sits or steers will stand afterwards. */
+  const beside = () => (person.doing === 'seat' ? spot(`${person.where}-stand`) : person.doing === 'helm' ? spot(person.where) : spot('telescope'))
   function leave() {
     if (person.doing === 'walk' || person.doing === 'swim') return
     glideFrom(0.55)
-    const back = person.doing === 'seat' ? spot(`${person.where}-stand`) : person.doing === 'helm' ? spot(person.where) : spot('telescope')
-    walker.put(...back.at)
+    walker.put(...beside().at)
     person.doing = 'walk'
     person.closer = 1
     ship.hidden.delete('part-telescope')
@@ -400,6 +401,10 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
       walker.put(...spot('start').at)
       person.yaw = spot('start').turn
       person.pitch = -0.05
+    },
+    /** Where they stand, or will when they get up. Null in the water. */
+    get stands(): Vector | null {
+      return person.doing === 'swim' ? null : person.doing === 'walk' ? walker.at : beside().at
     },
     get eye() {
       return eye

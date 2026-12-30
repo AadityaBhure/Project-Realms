@@ -20,13 +20,17 @@ interface Around {
   aboard(way: Vector): Vector
   /** For keys that nothing on board uses. */
   key(code: string): boolean
+  /** Someone wants to go on board. */
+  boards(): void
 }
 
-export function createInput({ canvas, board }: Page, { things, body, sounds }: Bench, hands: Hands, { view, aboard, key }: Around) {
+export function createInput({ canvas, board }: Page, { things, body, sounds }: Bench, hands: Hands, { view, aboard, key, boards }: Around) {
   const { person, drive } = things
   const held = new Set<Way>()
   let locked = false
   let started = false
+  /** How often something was used. */
+  let used = 0
   /** The browser does not let the page have the mouse. Dragging and pressing still work. */
   let refused = false
   let caught = false
@@ -53,12 +57,14 @@ export function createInput({ canvas, board }: Page, { things, body, sounds }: B
     person.pitch = Math.min(1.45, Math.max(-1.45, person.pitch - dy))
   }
   function use() {
+    if (target?.act) used++
     if (hands.press(target)) return
     if (target?.act) target.act()
     else if (person.doing === 'scope') things.leave()
   }
 
   async function begin() {
+    if (!started) boards()
     started = true
     board.hidden = true
     sounds.open()
@@ -176,6 +182,7 @@ export function createInput({ canvas, board }: Page, { things, body, sounds }: B
     get locked() { return locked },
     get started() { return started },
     get refused() { return refused },
+    get used() { return used },
     /** Where the keys want to go: ahead or back, right or left, and whether in a hurry. */
     get going() {
       const way = (one: Way, other: Way) => (held.has(one) ? 1 : 0) - (held.has(other) ? 1 : 0)

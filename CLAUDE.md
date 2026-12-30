@@ -24,7 +24,7 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 2. **Tidy and speed up:** the layers that grew test by test are one program, with graphics levels from Low to Ultra. It looks the same (done 30 December 2026).
 3. **Make sailing count:** sky and weather belong to places. She sails under the clouds, and into or away from other weather (done 30 December 2026).
 4. **Things to find** at sea: islands, lighthouses, bottles with letters, dolphins, another boat (done 30 December 2026).
-5. **The visit:** arrival, introduction, the boat and the journey kept for next time.
+5. **The visit:** arrival, introduction, the boat and the journey kept for next time (done 30 December 2026).
 6. **Release:** real laptops, other browsers, then the link on the homepage.
 
 ## Adrift
@@ -49,7 +49,8 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 - A shader can read 16 pictures. The boat's and the water's use all of them, so `CROWDED` gives the boat a soft glow in place of the northern lights. The sky and weather own unit 4 and all from 9 up while the boat is drawn; the boat has the rest, and `wet` unit 0 and 16.
 - Never compare depth (`sampler2DShadow`) in a vertex shader: Direct3D then loses the graphics device.
 - `createProbes` must read the light's pictures before `createShip` hands them over.
-- Saved worlds, the logbook, the cards, and the choices of graphics and sound are kept in the browser only.
+- **A visit** is in `visit/`. `journey.ts` keeps the journey every five seconds and when the page is left, but not before someone is on board: place, world, anchor, open doors, moved things, and what was met. `sound()` in it refuses anything damaged; give every new field a check there. The engines are off and the boat lies still on return. The chart hangs on the heading at which the journey began (`found.begins`), so never replace that with where she points now. `arrival.ts` shows her from over the water and brings the eyes on board, through a moment of darkness if something is in the way or someone wants less motion. `guide.ts` is the introduction: one line at a time, gone once it is done.
+- Kept in the browser only, and sent nowhere: `journey`, `introduced`, `worlds`, `logbook`, `patience`, `fishing`, `graphics` and `sound`. A new journey forgets only the first.
 - Every setting under Advanced (`world/fine.ts`) is neutral until someone touches it.
 
 ### After changing something

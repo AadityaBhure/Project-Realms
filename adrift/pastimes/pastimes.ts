@@ -385,6 +385,11 @@ export function createPastimes(context: Context, bench: Bench, hands: Hands, pro
     get holding() { return carried !== null },
     lose: () => void (carried = null),
     get anchored() { return anchor.state !== 'up' },
+    /** Where the anchor lies on the sea bed, with how much chain, and puts it there again. */
+    get anchor() {
+      return anchor.state === 'down' || anchor.state === 'falling' ? { x: anchor.at[0], z: anchor.at[2], chain: anchor.until } : null
+    },
+    lay: anchor.lay,
     note: (text: string) => book.write(text),
     gadgets: [book.gadget, tray.gadget],
     draw(view: View) {

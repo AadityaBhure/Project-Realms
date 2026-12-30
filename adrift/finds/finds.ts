@@ -17,6 +17,7 @@ import { createChart } from './chart.ts'
 import { createDolphins } from './dolphins.ts'
 import type { Beam, Glow, Spray, Thing } from './draw.ts'
 import { createDrawing } from './draw.ts'
+import type { Found } from '../visit/journey.ts'
 import type { Isle } from './isle.ts'
 import { groundAt, shoreAt } from './isle.ts'
 import { clear, touching } from './rocks.ts'
@@ -58,12 +59,12 @@ function axesOf(heading: number, roll = 0, pitch = 0): [Vector, Vector, Vector] 
   const [c, s] = [Math.cos(roll), Math.sin(roll)]
   return [add(level.map((v) => v * c) as Vector, up, s), add(up.map((v) => v * c) as Vector, level, -s), back]
 }
-const distance = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(m < 5000 ? 1 : 0)} km`)
+export const distance = (m: number) => (m < 950 ? `${Math.round(m / 50) * 50} m` : `${(m / 1000).toFixed(m < 5000 ? 1 : 0)} km`)
 
-export function createFinds(context: Context, shore: Shore, bench: Bench, hands: Hands, rest: Rest) {
+export function createFinds(context: Context, shore: Shore, bench: Bench, hands: Hands, rest: Rest, found: Found) {
   const { body, afloat, ship, things } = bench
   const { person } = things
-  const chart = createChart(27, body.heading)
+  const chart = createChart(27, found.begins)
   const drawing = createDrawing(context)
   const dolphins = createDolphins()
   const sailor = createSailor()
@@ -81,7 +82,7 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   let near: { isle: Isle; far: number }[] = []
   let looked = 1
   /** Those that were already written down. */
-  const met = new Set<string>()
+  const met = new Set(found.met)
   let seconds = 0
   let dark = 0
   let waves = 0.5
@@ -195,10 +196,13 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
 
   let open = 0
   let reading = false
-  const waiting = LETTERS.map((_, i) => i).sort(() => Math.random() - 0.5)
+  /** Those that were read come round again only after all the others. */
+  const read = found.letters.filter((i) => i < LETTERS.length)
+  const waiting = [...LETTERS.map((_, i) => i).filter((i) => !read.includes(i)).sort(() => Math.random() - 0.5), ...read]
   function take() {
     const which = waiting.shift()!
     waiting.push(which)
+    read.splice(0, read.length, ...read.filter((i) => i !== which), which)
     const [light] = chart.around(body.x, body.z, 40_000).filter(({ isle }) => isle.light)
     const letter = LETTERS[which](light ? `${light.isle.name}, ${whereabouts(...light.isle.at)} from here` : 'keep the wind on your cheek and go on looking')
     drawing.write(written(letter.text, letter.from))
@@ -389,6 +393,24 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   const all = {
     sounds: sounds.own,
     step,
+    /** What was met so far, to be kept for the next visit. */
+    kept: (): Found => ({ begins: found.begins, met: [...met], letters: read }),
+    /** What lies nearest, in a sentence. */
+    nearest(): string {
+      const [one] = on ? chart.around(body.x, body.z, SEEN) : []
+      return one ? `${one.isle.name}${one.isle.light ? ' and its lighthouse lie' : ' lies'} ${whereabouts(...one.isle.at)}.` : ''
+    },
+    /** Moves the boat off any rocks that she was left on. */
+    float() {
+      const push = { force: [0, 0, 0] as [number, number, number], ahead: 0, up: 0 }
+      const [one] = chart.around(body.x, body.z, 400)
+      for (let i = 0; one && i < 600 && touching(one.isle, { ...body, y: -0.6, vx: 0, vz: 0 }, 1, push); i++) {
+        const [x, z] = [body.x - one.isle.at[0], body.z - one.isle.at[1]]
+        const far = Math.hypot(x, z) || 1
+        body.x += (0.5 * x) / far
+        body.z += (0.5 * z) / far
+      }
+    },
     /** The nearest place to swim that is free of rocks. */
     clear: (x: number, z: number) => clear(on ? near[0]?.isle ?? null : null, x, z),
     prepare() {

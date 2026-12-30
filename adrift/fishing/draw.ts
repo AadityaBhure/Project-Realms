@@ -586,9 +586,10 @@ void main() {
         const f = tackle.float
         const at = from(f.at)
         const x = unit(cross(f.up, [0.3, 0.1, 1]))
-        // Eyes find a red float much farther off than a screen can show it.
-        const size = Math.min(3.5, Math.max(1, (16 * pixel * Math.hypot(...at)) / 0.13))
-        put(FLOAT, at, x, f.up, unit(cross(x, f.up)), size, tackle.doing === 'out' || tackle.doing === 'hooked' ? sea(f.at[0], f.at[2]) - eye[1] : 1)
+        const swims = tackle.doing === 'out' || tackle.doing === 'hooked'
+        // Eyes find a red float in the water much farther off than a screen can show it.
+        const size = swims ? Math.min(3.5, Math.max(1, (16 * pixel * Math.hypot(...at)) / 0.13)) : 1
+        put(FLOAT, at, x, f.up, unit(cross(x, f.up)), size, swims ? sea(f.at[0], f.at[2]) - eye[1] : 1)
         show(FLOAT)
       }
 

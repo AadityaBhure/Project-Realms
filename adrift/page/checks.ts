@@ -14,18 +14,24 @@ interface Parts {
   walker: Walker
   input: ReturnType<typeof createInput>
   frames: ReturnType<typeof createFrames>
+  /** On board at once, without the way there. */
+  skip(): void
   each(dt: number): void
   goTo(time: number): void
   now(): number
 }
 
-export function letCheck({ canvas, things, walker, input, frames, each, goTo, now }: Parts, more: object) {
+export function letCheck({ canvas, things, walker, input, frames, skip, each, goTo, now }: Parts, more: object) {
   const own = {
-    begin: input.enter, use: input.use, held: input.held, things, walker,
+    begin() {
+      skip()
+      input.enter()
+    },
+    use: input.use, held: input.held, things, walker,
     /** A picture from one place, looking one way, after some seconds. */
     shot({ at, yaw = 0, pitch = 0, when, secs = 1, closer }: Shot = {}) {
       frames.stop()
-      input.enter()
+      own.begin()
       if (when) goTo(find(MOMENTS.find((m) => m.name === when)!, now(), HOME))
       if (at) walker.put(...at)
       Object.assign(things.person, { yaw, pitch, closer: closer ?? things.person.closer })

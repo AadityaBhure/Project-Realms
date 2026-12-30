@@ -179,6 +179,8 @@ export function of(changes: Changes, what: string, all = false): Record<string, 
   }
   return found
 }
+/** The part of it that the weather takes. */
+export const tuningOf = (changes: Changes) => ({ clouds: of(changes, 'clouds'), air: of(changes, 'air'), sea: of(changes, 'sea'), spray: changes['boat.spray'] ?? 1 })
 /** What was kept may be old, or changed by hand. Only known names and sensible values are left. */
 export function sensible(found: unknown): Changes {
   if (!found || typeof found !== 'object') return {}

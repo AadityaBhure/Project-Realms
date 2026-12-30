@@ -64,8 +64,8 @@ export interface Steering {
   tuning?: Tuning
 }
 
-/** `first` is the weather to begin with, by its name, and whether other places have other weather. */
-export function createWeather(context: Context, first: { weather: string; alone: boolean }) {
+/** `first` is what to begin with: the weather by its name, and what someone has set by hand. */
+export function createWeather(context: Context, first: { weather: string; alone: boolean; swell: Swell | null; tuning: Tuning }) {
   let chosen = WEATHERS.findIndex((w) => w.name === first.weather)
   let length = 1
   let { alone } = first
@@ -77,10 +77,10 @@ export function createWeather(context: Context, first: { weather: string; alone:
 
   // ---------------------------------------------------------------- what someone set, and what the weather brings
 
-  let far: Swell | null = null
+  let far = first.swell
   /** The swell as it is now, once someone has chosen another. */
   let rolls: Swell | null = null
-  let tuned: Tuning = { clouds: {}, air: {}, sea: {}, spray: 1 }
+  let tuned = first.tuning
   let count = 0
   const swellOf = (w: Weather): Swell => [tuned.air.swell ?? far?.[0] ?? w.swell, tuned.air.period ?? far?.[1] ?? w.period]
   const seaOf = (w: Weather): Settings => {
@@ -97,12 +97,14 @@ export function createWeather(context: Context, first: { weather: string; alone:
 
   const skies = createSkies()
   const places = createPlaces(Math.floor(Math.random() * 1e6))
-  const change = createChange(WEATHERS[chosen], places, (i) => fit(WEATHERS[i]), { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
+  const change = createChange(fit(WEATHERS[chosen]), places, (i) => fit(WEATHERS[i]), { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
   change.place(alone, places.settle(chosen))
   const veil = createVeil(context)
   const lightning = createLightning(context, window.matchMedia('(prefers-reduced-motion: reduce)').matches, (strike) => skies.struck(strike))
   const shipped = createShipped()
   const thrown = createThrown(context, phone ? 1200 : 4000, shipped)
+  thrown.much = tuned.spray
+  if (far) rolls = swellOf(WEATHERS[chosen])
   const wet = createWet(context, shipped)
   const drops = createDrops(context, phone ? 5000 : 18_000, wet.shelter)
   const drips = createDrips(context)
@@ -213,7 +215,7 @@ export function createWeather(context: Context, first: { weather: string; alone:
 
   return {
     /** What the sky begins with, and what is under its clouds. */
-    sky: { clouds: WEATHERS[chosen].clouds, turning: change.turning(), between: veil.between },
+    sky: { clouds: change.from.clouds, turning: change.turning(), between: veil.between },
     /** The sea to begin with. */
     sea: seaOf(WEATHERS[chosen]),
     /** Rain on the boat, for her own shaders. */

@@ -1,7 +1,6 @@
 /* The page itself: the picture, what is written over it, and the panel with the controls. */
 
 import './page.css'
-import { phone } from './device.ts'
 
 /** What the controls of the panel are made with. */
 export interface Tools {
@@ -55,16 +54,19 @@ export function createPage() {
     <canvas aria-label="Adrift: a small yacht at sea, seen through the eyes of someone on board."></canvas>
     <p class="aim" aria-live="polite" hidden></p><i class="dot" hidden></i><p class="helm" hidden></p>
     <header><nav aria-label="Where you are"><a href="/">REALMS</a></nav><h1>Adrift</h1><p>A wooden yacht of your own, on an endless sea.</p></header>
-    <details class="panel" ${phone ? '' : 'open'}><summary>Controls</summary><form></form></details>
-    <button type="button" class="board" disabled>Loading the boat</button>`
+    <details class="panel"><summary>Controls</summary><form></form></details>
+    <div class="arrive"><p hidden></p><button type="button" class="board" disabled>Loading the boat</button><button type="button" class="anew" hidden>Start a new journey</button></div>`
   const canvas = document.querySelector('canvas')!
   const board = document.querySelector<HTMLButtonElement>('.board')!
   const form = document.querySelector('form')!
   form.addEventListener('submit', (event) => event.preventDefault())
-  const panel = document.querySelector('.panel')!
+  const panel = document.querySelector<HTMLDetailsElement>('details.panel')!
+  const arrive = document.querySelector<HTMLElement>('.arrive')!
 
   return {
-    canvas, board, form,
+    canvas, board, form, panel,
+    /** What is said to whoever comes back, and how they begin anew. */
+    left: arrive.querySelector('p')!, anew: arrive.querySelector<HTMLButtonElement>('.anew')!,
     tools: toolsIn(form),
     aimed: document.querySelector<HTMLElement>('.aim')!,
     helm: document.querySelector<HTMLElement>('.helm')!,
@@ -83,6 +85,17 @@ export function createPage() {
         return b
       })
     },
+    /** A button that asks before it does what cannot be undone. */
+    sure(button: HTMLButtonElement, question: string, act: () => void) {
+      const name = button.textContent
+      let back = 0
+      button.addEventListener('click', () => {
+        window.clearTimeout(back)
+        if (button.textContent === question) return act()
+        button.textContent = question
+        back = window.setTimeout(() => (button.textContent = name), 5000)
+      })
+    },
     /** Which key does what. */
     keys(lines: [string, string][]) {
       const list = Object.assign(document.createElement('dl'), { className: 'keys' })
@@ -91,7 +104,7 @@ export function createPage() {
     },
     /** Replaces the controls with the reason that nothing moves. */
     stop(reason: string) {
-      board.remove()
+      arrive.remove()
       const note = Object.assign(document.createElement('p'), { className: 'panel', textContent: reason })
       note.setAttribute('role', 'alert')
       panel.replaceWith(note)

@@ -18,7 +18,7 @@ import type { Direct } from './advanced.ts'
 import { createAdvanced } from './advanced.ts'
 import { createClock, DAY, FASTEST, PACES } from './clock.ts'
 import type { Changes } from './fine.ts'
-import { ALL, of } from './fine.ts'
+import { ALL, of, tuningOf } from './fine.ts'
 import type { World } from './worlds.ts'
 import { keep, kept, MOST, READY, SWELLS } from './worlds.ts'
 
@@ -38,17 +38,21 @@ function speed(pace: number): string {
 }
 const percent = (part: number) => `${Math.round(part * 100)}%`
 
-export function createWorld(weather: Weathering, magic: Magic, picture: Picture, ears: Ears, { things, afloat }: Bench) {
-  const clock = createClock(READY[0].pace)
-  let time = find(MOMENTS.find((m) => m.name === READY[0].at)!, Date.now(), place)
-  let swell = READY[0].swell
+/** `first` is the world to begin with. Its weather and magic are there already. */
+export function createWorld(weather: Weathering, magic: Magic, picture: Picture, ears: Ears, { things, afloat }: Bench, first: World) {
+  const clock = createClock(first.pace)
+  const moment = ({ at }: World) => (typeof at === 'number' ? at : find(MOMENTS.find((m) => m.name === at)!, Date.now(), place))
+  let time = moment(first)
+  let { swell } = first
   let mine = kept()
+  /** The place in the list of the world that was chosen, from 1 on, or 0 for one that was changed by hand. */
+  let at = 1 + [...READY, ...mine].findIndex((w) => w.name === first.name)
   let refresh = () => {}
-  let fine: Changes = {}
+  let fine: Changes = first.fine ?? {}
   /** What is read in every picture: where on Earth, how wide the eyes see, and shares of the usual brightness and pace. */
   const own = { place, wide: 0.76, lamps: 1, stars: 1, pace: 1 }
 
-  const tuning = () => ({ clouds: of(fine, 'clouds'), air: of(fine, 'air'), sea: of(fine, 'sea'), spray: fine['boat.spray'] ?? 1 })
+  const tuning = () => tuningOf(fine)
   /** Sends what was changed to where it belongs. The weather is told apart, since it turns slowly. */
   function apply(what: string) {
     if (what === 'magic') magic.taste(of(fine, 'magic'))
@@ -62,6 +66,8 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       place.latitude = latitude
     }
   }
+  const applyAll = () => ['magic', 'look', 'sound', 'boat', 'own'].forEach(apply)
+  if (Object.keys(fine).length) applyAll()
 
   const note = Object.assign(document.createElement('p'), { className: 'world__note', hidden: true })
   note.setAttribute('role', 'status')
@@ -74,13 +80,13 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
   }
 
   const light = (lamps: World['lamps']) => void ([things.lights.cabin, things.lights.deck, things.lights.nav] = lamps)
-  light(READY[0].lamps)
+  light(first.lamps)
   function enter(world: World) {
     // What the device can draw is no part of a world.
     fine = { ...world.fine, ...Object.fromEntries(Object.entries(fine).filter(([key]) => key.startsWith('quality.'))) }
-    for (const what of ['magic', 'look', 'sound', 'boat', 'own']) apply(what)
+    applyAll()
     clock.pace = world.pace
-    clock.goTo(typeof world.at === 'number' ? world.at : find(MOMENTS.find((m) => m.name === world.at)!, Date.now(), place))
+    clock.goTo(moment(world))
     swell = world.swell
     weather.set({ weather: WEATHERS.findIndex((w) => w.name === world.weather), alone: world.alone, swell: SWELLS[swell][0], tuning: tuning() }, TURNS)
     magic.set(world.magic)
@@ -99,7 +105,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     say(was ? 'Time stands still' : `Time goes on: ${speed(clock.pace)}`)
     refresh()
   }
-  let before = READY[0].pace
+  let before = first.pace || READY[0].pace
 
   /** What nobody has touched, as it is at this moment. */
   function live(key: string): number {
@@ -125,7 +131,6 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       forget.hidden = i - 1 < READY.length
       at = i
     })
-    let at = 1
     function list() {
       // The first line is for a world that someone changed and has not kept.
       chosen.replaceChildren(Object.assign(new Option('Changed by you'), { disabled: true, hidden: true }))
@@ -315,6 +320,8 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
 
   const all = {
     own,
+    /** All of it as it is now, to go on with at the next visit. */
+    kept: () => now([...READY, ...mine][at - 1]?.name ?? 'Changed by you'),
     /** The moment it is now, so many seconds after the last. */
     pass: (dt: number) => (time = clock.step(time, dt)),
     /** Before each picture. */

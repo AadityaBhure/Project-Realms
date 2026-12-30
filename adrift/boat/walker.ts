@@ -146,6 +146,8 @@ export function createWalker(boxes: Box[], start: Box) {
     solid: (name: string) => solids.find((s) => s.name === name)!,
     /** Whether someone stands in this box. */
     inside: (box: Box) => at[1] < box.at[1] + box.half[1] && at[1] + DUCKED > box.at[1] - box.half[1] && over(box, at[0], at[2], ROOM),
+    /** Whether there is something to stand on, no more than a step below. */
+    holds: (x: number, y: number, z: number) => floor(x, z, y) > y - 0.5,
     put(x: number, y: number, z: number) {
       ;[at[0], at[1], at[2]] = [x, y, z]
       shown = y

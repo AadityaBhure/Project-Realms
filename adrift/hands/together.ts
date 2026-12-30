@@ -63,6 +63,8 @@ export function together(own: Hands): Hands & { add(use: Use): void } {
     cooks: (name) => own.cooks(name),
     drop: () => own.drop(),
     tidy: () => own.tidy(),
+    moved: () => own.moved(),
+    lay: (moved) => own.lay(moved),
     // For automated checks; not in the published site.
     ...(import.meta.env.DEV ? { base: own } : {}),
   }

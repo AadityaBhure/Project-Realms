@@ -13,7 +13,7 @@ import type { Trail } from './boat/trail.ts'
 import { createTrail } from './boat/trail.ts'
 import { createWalker } from './boat/walker.ts'
 import { createYacht } from './boat/yacht.ts'
-import { createFinds } from './finds/finds.ts'
+import { createFinds, distance } from './finds/finds.ts'
 import { createShore } from './finds/shore.ts'
 import { createFishing } from './fishing/fishing.ts'
 import type { Gadget } from './hands/hands.ts'
@@ -46,9 +46,13 @@ import { heavens, shipHours } from './sky/heavens.ts'
 import { createStars } from './sky/night.ts'
 import type { More } from './sound/ears.ts'
 import { createEars } from './sound/ears.ts'
+import { createArrival } from './visit/arrival.ts'
+import { createGuide } from './visit/guide.ts'
+import { keepJourney, lastJourney, today, welcome } from './visit/journey.ts'
 import { createWeather } from './weather/weather.ts'
+import { tuningOf } from './world/fine.ts'
 import { createWorld } from './world/world.ts'
-import { READY } from './world/worlds.ts'
+import { READY, SWELLS } from './world/worlds.ts'
 
 async function start(page: Page, context: Context) {
   const { canvas, board } = page
@@ -63,12 +67,15 @@ async function start(page: Page, context: Context) {
   // ---------------------------------------------------------------- the sky, the boat, and the sea around her
   // Whatever is lit is made after the light, and the water after the boat, which keeps it out.
 
+  /** Where the last visit ended, if there was one, and the world to begin with. */
+  const last = lastJourney()
+  const first = last?.world ?? READY[0]
   const graphics = createGraphics(draws)
   const { quality } = graphics
   const timer = createTimer(gl)
-  const weather = createWeather(context, READY[0])
+  const weather = createWeather(context, { ...first, swell: SWELLS[first.swell][0], tuning: tuningOf(first.fine ?? {}) })
   const picture = createPicture(context, weather.sky, quality)
-  const magic = createMagic(context, picture.light, READY[0].magic)
+  const magic = createMagic(context, picture.light, first.magic)
   const music = createMusic()
   context.light = magic.light
   const { onWater } = picture
@@ -106,7 +113,7 @@ async function start(page: Page, context: Context) {
 
   /** Seconds since the sea began to move. */
   let t = 20
-  const afloat = createYacht({ x: 0, z: 0, heading: 0 })
+  const afloat = createYacht(last?.boat ?? { x: 0, z: 0, heading: 0 })
   const { body } = afloat
   const bench: Bench = {
     model, ship, walker, things, sounds: ears, afloat, body,
@@ -117,11 +124,10 @@ async function start(page: Page, context: Context) {
     },
     wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }),
   }
-  const world = createWorld(weather, magic, picture, ears, bench)
+  const world = createWorld(weather, magic, picture, ears, bench, first)
   let now = heavens(world.pass(0), world.own.place)
   // The low sun ahead and a little to starboard, so the first view has light on the sea.
-  body.heading = Math.atan2(-now.sun[0], -now.sun[2]) + 0.5
-  body.y = bench.water(0, 0)
+  if (!last) body.heading = Math.atan2(-now.sun[0], -now.sun[2]) + 0.5
 
   const gadgets: Gadget[] = [...music.gadgets]
   const hands = together(createHands(bench, probes, gadgets))
@@ -129,7 +135,7 @@ async function start(page: Page, context: Context) {
   const fishing = createFishing(context, bench, hands, pastimes.kitchen, weather.landed)
   const finds = createFinds(context, shore, bench, hands, {
     full: () => fishing.holding || pastimes.holding, note: pastimes.note, splash: weather.splash, sight: () => weather.now.sight,
-  })
+  }, last?.found ?? { begins: body.heading, met: [], letters: [] })
   const overboard = createOverboard(context, bench, hands, {
     full: () => fishing.holding || pastimes.holding,
     lose: pastimes.lose,
@@ -145,24 +151,65 @@ async function start(page: Page, context: Context) {
   heard.push(weather.sounds, magic.sounds, pastimes.sounds, fishing.sounds, finds.sounds, overboard.sounds)
   for (const it of [fishing, pastimes, finds, overboard]) it.prepare()
 
+  if (last) {
+    finds.float()
+    for (const [name, it] of things.open) Object.assign(it, { now: last.open[name] ?? 0, to: Math.round(last.open[name] ?? 0) })
+    hands.lay(last.moved)
+    if (last.anchor) pastimes.lay(last.anchor.x, last.anchor.z, last.anchor.chain)
+    const { at, yaw, pitch } = last.person
+    if (walker.holds(...at)) {
+      walker.put(...at)
+      Object.assign(person, { yaw, pitch })
+    }
+  }
+  body.y = bench.water(body.x, body.z)
+
   let trail: Trail | null = null
   const steer = createHelm(things, body, ears)
 
   // ---------------------------------------------------------------- the page around it
 
   let view: View = lookFrom([0, 3, 0], 0, 0, 1, 1)
+  const arrival = createArrival(bench, now.sun, finds.clear, still)
   const volume = createVolume(ears)
   const input = createInput(page, bench, hands, {
     view: () => view,
     aboard: ship.back,
     key: (code) => volume.key(code) || world.key(code),
+    boards() {
+      arrival.goes()
+      page.left.remove()
+      page.anew.remove()
+      page.panel.open = !phone
+    },
   })
+  const guide = createGuide(bench, finds.nearest, () => input.refused)
+
+  // How far she has come, and everything else that the next visit goes on with.
+  let sailed = last?.sailed ?? 0
+  const day = last?.day ?? today()
+  const journey = keepJourney(() => ({
+    day, sailed,
+    boat: { x: body.x, z: body.z, heading: body.heading },
+    person: { at: [...(things.stands ?? model.boxes.find((b) => b.name === 'start')!.at)], yaw: person.yaw, pitch: person.pitch },
+    world: world.kept(),
+    anchor: pastimes.anchor,
+    open: Object.fromEntries([...things.open].filter(([, it]) => it.now > 0.02).map(([name, it]) => [name, Math.min(1, it.now)])),
+    moved: hands.moved(),
+    found: finds.kept(),
+  }))
+  function startOver() {
+    journey.end()
+    location.reload()
+  }
   const write = createWords(page, bench)
   world.controls(page, graphics.controls, (more) => {
     finds.controls(page.tools, more)
     for (const it of [picture, fishing, pastimes, overboard, ears]) it.controls(more)
   })
-  volume.button = page.buttons([['Back to the start', things.restart], ['Put everything back', hands.tidy], ['', volume.turn]])[2]
+  const buttons = page.buttons([['', volume.turn], ['Back to where you came aboard', things.restart], ['Put everything back', hands.tidy], ['Show the introduction', guide.again], ['Start a new journey', () => {}]])
+  volume.button = buttons[0]
+  for (const button of [buttons[4], page.anew]) page.sure(button, 'Forget this journey?', startOver)
   if (phone) {
     page.keys([['Drag', 'look around'], ['Tap', 'use what you tap']])
     page.tools.note('Walking needs a keyboard. On this device you can look around and use what is in reach.')
@@ -174,6 +221,9 @@ async function start(page: Page, context: Context) {
 
   // ---------------------------------------------------------------- each picture
 
+  /** What someone has done so far, for the introduction. */
+  const did = { looked: 0, walked: 0, used: 0 }
+  let faced = 0
   /** Pixels drawn along one of the page's. */
   let ratio = 1
   let steps = 0
@@ -220,8 +270,14 @@ async function start(page: Page, context: Context) {
     live(dt)
 
     // Where the eyes are, and what they look at.
-    view = lookFrom(ship.place(things.eye) as Vector, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands.closer ?? own.wide, hands.tilt)
-    input.aim()
+    const look = arrival.step(dt)
+    if (look) view = lookFrom(look.eye, look.yaw, look.pitch, w, h, own.wide)
+    else {
+      view = lookFrom(ship.place(things.eye) as Vector, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands.closer ?? own.wide, hands.tilt)
+      input.aim()
+      journey.step(dt)
+    }
+    sailed += Math.hypot(body.vx, body.vz) * dt
 
     // The light of this moment. Eyes used to daylight hardly notice a lamp; in the dark it fills the room.
     const { cabin, deck, nav } = things.lights
@@ -297,6 +353,10 @@ async function start(page: Page, context: Context) {
     t += dt
     render(dt)
     write(input.target, input, hands.busy)
+    if (arrival.over) did.looked += Math.abs(person.yaw - faced)
+    faced = person.yaw
+    Object.assign(did, { walked: walker.walked, used: input.used })
+    guide.step(dt, arrival.over && (input.locked || input.refused || phone) && !hands.busy && person.doing !== 'swim', did)
   }
   const frames = createFrames(each, () => graphics.quality.late, (many, late) => {
     if (import.meta.env.DEV) timer.collect()
@@ -306,17 +366,26 @@ async function start(page: Page, context: Context) {
     frames.stop()
     page.stop('The graphics device stopped. Reload the page to start again.')
   })
-  document.addEventListener('visibilitychange', () => (document.hidden ? ears.rest() : input.started && ears.wake()))
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return void (input.started && ears.wake())
+    ears.rest()
+    if (arrival.over) journey.keep()
+  })
+  window.addEventListener('pagehide', () => arrival.over && journey.keep())
 
   sea.prepare(surface)
   await settled(gl)
   board.disabled = false
-  board.textContent = phone ? 'Look around' : 'Step aboard'
+  board.textContent = last ? 'Go back on board' : phone ? 'Look around' : 'Step aboard'
+  if (last) {
+    page.left.textContent = welcome(last, distance)
+    page.left.hidden = page.anew.hidden = false
+  }
   frames.start()
 
   if (import.meta.env.DEV) {
-    letCheck({ canvas, things, walker, input, frames, each, now: () => world.pass(0), goTo: (to) => Object.assign(world, { time: to }) }, {
-      body, afloat, timer, ship, sky: picture.sky, model, drive: things.drive, hands, ears, back: ship.back, lighten: graphics.lighten, draws,
+    letCheck({ canvas, things, walker, input, skip: arrival.skip, frames, each, now: () => world.pass(0), goTo: (to) => Object.assign(world, { time: to }) }, {
+      frames, each, arrival, journey, pastimes, finds, body, afloat, timer, ship, sky: picture.sky, model, drive: things.drive, hands, ears, back: ship.back, lighten: graphics.lighten, draws,
       looks: { studio: picture.studio, clouds: picture.clouds, set: (name: keyof typeof picture.on, to: boolean) => (picture.on[name] = to), magic, world, lighten: graphics.lighten },
       get view() { return view },
     })

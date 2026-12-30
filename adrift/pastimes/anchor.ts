@@ -80,6 +80,14 @@ export function createAnchor() {
       wet = told = false
       until = CHAIN.usual
     },
+    /** It was dropped at an earlier visit, and has dug in since. */
+    lay(x: number, z: number, out: number) {
+      state = 'down'
+      at.splice(0, 3, x, -BED, z)
+      chain = until = Math.min(CHAIN.all, Math.max(BED + 4, out))
+      dug = 1
+      wet = told = true
+    },
     /** More chain holds better: it pulls the anchor along the sea bed and not upwards. */
     more(by: number) {
       until = Math.min(CHAIN.all, Math.max(BED + 4, until + by))

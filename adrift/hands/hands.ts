@@ -10,6 +10,7 @@ import type { Target } from '../boat/things.ts'
 import { enter } from '../boat/walker.ts'
 import { deckAt, halfAt, LENGTH } from '../boat/hull.ts'
 import type { Body, Feel, Fixed, Piece, Quaternion, Ride } from './falling.ts'
+import type { Moved } from '../visit/journey.ts'
 import { around, createFalling, createFixed, place, times, turn } from './falling.ts'
 import { createPlaces, drawer } from './places.ts'
 import type { Probes } from './probes.ts'
@@ -146,6 +147,9 @@ export interface Hands {
   readonly fire: boolean
   /** Puts everything back where it was. */
   tidy(): void
+  /** Everything that lies elsewhere than in its place, and puts it there again at the next visit. */
+  moved(): Moved[]
+  lay(moved: Moved[]): void
   /** Which key does what. */
   readonly keys: [string, string][]
 }
@@ -624,6 +628,15 @@ export function createHands(bench: Bench, probes: Probes, gadgets: Gadget[]): Ha
       mug.tea = 0
       kettle.heat = moka.heat = 0
       fire = false
+    },
+    moved: () => falling.bodies
+      .filter((b) => !b.away && b !== held?.body && (long(minus(b.at, b.home.at)) > 0.02 || Math.abs(b.q.reduce((sum, v, i) => sum + v * b.home.q[i], 0)) < 0.999))
+      .map(({ name, at, q }) => ({ name, at: [...at], q: [...q] })),
+    lay(moved) {
+      for (const { name, at, q } of moved) {
+        const b = falling.bodies.find((one) => one.name === name)
+        if (b) falling.lay(b, at, q)
+      }
     },
     keys: [['Hold and drag', 'pull doors, drawers, levers and the wheel'], ['F or right button', 'throw what you hold'], ['R and mouse', 'turn it over'], ['Mouse wheel', 'nearer or farther']],
     drop: () => drop(),
