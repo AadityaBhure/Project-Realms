@@ -482,7 +482,14 @@ export function createEars(band: Band, more: More[]): Ears {
     const now = context.currentTime
     const ear = context.listener
     const [sy, cy, sp, cp] = [Math.sin(scene.yaw), Math.cos(scene.yaw), Math.sin(scene.pitch), Math.cos(scene.pitch)]
-    for (const [p, v] of [[ear.positionX, eye[0]], [ear.positionY, eye[1]], [ear.positionZ, eye[2]], [ear.forwardX, -sy * cp], [ear.forwardY, sp], [ear.forwardZ, -cy * cp], [ear.upX, sy * sp], [ear.upY, cp], [ear.upZ, cy * sp]] as const) if (p) p.value = v
+    const [ahead, up] = [[-sy * cp, sp, -cy * cp], [sy * sp, cp, cy * sp]] as const
+    if ('positionX' in ear) for (const [p, v] of [[ear.positionX, eye[0]], [ear.positionY, eye[1]], [ear.positionZ, eye[2]], [ear.forwardX, ahead[0]], [ear.forwardY, ahead[1]], [ear.forwardZ, ahead[2]], [ear.upX, up[0]], [ear.upY, up[1]], [ear.upZ, up[2]]] as const) p.value = v
+    else {
+      // Firefox knows only the older way.
+      const older = ear as AudioListener
+      older.setPosition(...eye)
+      older.setOrientation(...ahead, ...up)
+    }
     for (const [space, gain] of echoes) gain.gain.setTargetAtTime(space === here ? 0.5 * (shares.echo ?? 1) : 0, now, 0.09)
     if (!alive()) return
 

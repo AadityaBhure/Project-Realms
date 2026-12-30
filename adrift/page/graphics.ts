@@ -7,30 +7,44 @@ import type { Tools } from './page.ts'
 
 const steps = phone ? PHONE : STEPS
 
-function kept(): string | null {
+function kept(what: 'graphics' | 'graphics-found'): string | null {
   try {
-    return localStorage.getItem('graphics')
+    return localStorage.getItem(what)
   } catch {
     return null
   }
 }
 
-/** `apply` is told whenever the quality changes. */
-export function createGraphics(apply: (quality: Quality) => void) {
-  let chosen = phone ? -1 : NAMED.findIndex(([name]) => name === kept())
-  let at = phone ? 0 : chosen < 0 ? FIRST : NAMED[chosen][1]
+/** `apply` is told whenever the quality changes. `least` begins with as little work as there is. */
+export function createGraphics(apply: (quality: Quality) => void, least: boolean) {
+  let chosen = phone ? -1 : NAMED.findIndex(([name]) => name === kept('graphics'))
+  /**
+   * Where Automatic begins: one step better than where it ended at the last visit, in case something else was running
+   * then. A picture that begins too heavy stutters until it has found its way down.
+   */
+  const first = phone ? 0 : least ? steps.length - 1 : Math.min(steps.length - 1, Math.max(FIRST, Math.floor(Number(kept('graphics-found'))) - 1 || 0))
+  let at = chosen < 0 ? first : NAMED[chosen][1]
   let [slow, easy, struggled] = [0, 0, false]
+  let steady = 0
   let said: HTMLElement | null = null
 
   function go(to: number) {
     ;[at, slow, easy] = [to, 0, 0]
     apply(steps[at])
   }
+  function keep() {
+    try {
+      localStorage.setItem('graphics-found', String(at))
+    } catch {
+      // Storage is blocked: the next visit finds its way down again.
+    }
+  }
   /** Something cheaper; false when nothing is left. */
   function lighten(): boolean {
     struggled = true
     if (at === steps.length - 1) return false
     go(at + 1)
+    if (chosen < 0) keep()
     return true
   }
   return {
@@ -42,6 +56,8 @@ export function createGraphics(apply: (quality: Quality) => void) {
       if (chosen >= 0) return
       slow = late > 0.5 ? slow + 1 : 0
       if (slow >= 2) lighten()
+      // It began better than last time, and has kept up: that is where the next visit begins.
+      else if (!struggled && at === first && at > FIRST && ++steady === 12) keep()
       // Finer clouds, where there has been time for them for a while.
       else if (!phone && !struggled && at === FIRST && !late && ++easy >= 4) go(FIRST - 1)
     },

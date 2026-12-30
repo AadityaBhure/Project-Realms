@@ -28,22 +28,33 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 2.6s ease;
+  transition:
+    opacity 2.6s ease,
+    filter 0.9s ease;
+}
+
+/* More light comes in when someone is about to step through. */
+.home:has(.doorway:hover, .enter:hover, .enter:focus-visible) .hall__canvas {
+  filter: brightness(1.09);
 }
 
 .hall[data-lit] .hall__canvas {
   opacity: 1;
 }
 
-/* Positions the opening for the renderer, and stands in for it without WebGL2. */
-.hall__doorway {
+/* The opening positions the renderer's doorway, and stands in for it without WebGL2. The link lies over it. */
+.hall__doorway,
+.doorway {
   position: absolute;
   top: calc(var(--threshold) - var(--door-height));
   left: 50%;
   width: calc(var(--door-height) * 0.48);
   height: var(--door-height);
   translate: -50% 0;
-  background: linear-gradient(#8d8d8d, #d8d8d6 62%, #6f6f70);
+}
+
+.hall__doorway {
+  background: linear-gradient(#8d8d8d, #e2e2e0 50%, #8a8a8b 50.4%, #4b4b4d);
   box-shadow:
     0 0 1.5rem rgb(255 255 255 / 16%),
     0 0 9rem rgb(255 255 255 / 10%);
@@ -177,7 +188,7 @@
   align-items: center;
   /* Starts just under the threshold, so the doorway stands on the wordmark. */
   margin-top: calc(var(--threshold) - var(--top-bar) + var(--hall-height) * 0.028);
-  padding: 0 var(--edge) 1rem;
+  padding: 0 var(--edge);
   text-align: center;
 }
 
@@ -226,6 +237,32 @@
   color: var(--bone);
   text-shadow: 0 0 1rem #000;
   --delay: 1.3s;
+}
+
+.title__open {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  margin-top: clamp(0.9rem, 2.6svh, 1.9rem);
+  font-size: clamp(0.8125rem, 0.6rem + 0.3vw, 1.125rem);
+  letter-spacing: 0.02em;
+  color: var(--ash);
+  text-shadow: 0 0 1rem #000;
+  --delay: 1.6s;
+}
+
+.enter {
+  padding: 0.3em 0.1em 0.2em;
+  font-size: 1.3em;
+  font-stretch: 112%;
+  color: var(--light);
+  text-decoration: underline 1px rgb(255 255 255 / 40%);
+  text-underline-offset: 0.45em;
+  transition: text-decoration-color 0.4s ease;
+}
+
+.enter:hover {
+  text-decoration-color: var(--light);
 }
 
 .reveal {

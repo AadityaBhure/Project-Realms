@@ -64,8 +64,14 @@ export interface Steering {
   tuning?: Tuning
 }
 
-/** `first` is what to begin with: the weather by its name, and what someone has set by hand. */
-export function createWeather(context: Context, first: { weather: string; alone: boolean; swell: Swell | null; tuning: Tuning }) {
+/** What a newcomer sees next to the weather it begins with. A wall of rain or fog would fill half of the first picture. */
+const MILD = ['Clear', 'Fair', 'Fresh breeze']
+
+/**
+ * `first` is what to begin with: the weather by its name, what someone has set by hand, and whether nobody has been
+ * here before.
+ */
+export function createWeather(context: Context, first: { weather: string; alone: boolean; swell: Swell | null; tuning: Tuning; newcomer: boolean }) {
   let chosen = WEATHERS.findIndex((w) => w.name === first.weather)
   let length = 1
   let { alone } = first
@@ -98,7 +104,7 @@ export function createWeather(context: Context, first: { weather: string; alone:
   const skies = createSkies()
   const places = createPlaces(Math.floor(Math.random() * 1e6))
   const change = createChange(fit(WEATHERS[chosen]), places, (i) => fit(WEATHERS[i]), { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
-  change.place(alone, places.settle(chosen))
+  change.place(alone, first.newcomer ? places.settleBy(chosen, MILD.map((name) => WEATHERS.findIndex((w) => w.name === name))) : places.settle(chosen))
   const veil = createVeil(context)
   const lightning = createLightning(context, window.matchMedia('(prefers-reduced-motion: reduce)').matches, (strike) => skies.struck(strike))
   const shipped = createShipped()

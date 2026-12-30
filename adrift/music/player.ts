@@ -149,10 +149,11 @@ export function createPlayer() {
    */
   async function connect(picture = false, instead = false) {
     if (stream && !instead) return leave()
-    if (!navigator.mediaDevices?.getDisplayMedia) return void (trouble = 'This browser cannot share sound. Chrome and Edge on a computer can.')
+    const known = (navigator.mediaDevices?.getSupportedConstraints() ?? {}) as { restrictOwnAudio?: boolean; suppressLocalAudioPlayback?: boolean }
+    // Firefox and Safari share a picture at most, which is of use to the television only.
+    if (!navigator.mediaDevices?.getDisplayMedia || (!picture && !known.suppressLocalAudioPlayback)) return void (trouble = 'This browser cannot share sound. Chrome and Edge on a computer can.')
     if (!context) return
     letGo()
-    const known = navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean }
     const wishes: Wishes = {
       video: picture ? { displaySurface: 'browser', ...FILM } : { displaySurface: 'browser', frameRate: 15 },
       // Untouched: what helps in a call spoils music. Silencing is meant for a tab. For an app, Chrome and Edge would

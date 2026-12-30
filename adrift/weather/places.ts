@@ -97,6 +97,17 @@ export function createPlaces(seed: number) {
       given = { id: `${i} ${j}`, weather }
       return [...region(i, j).at]
     },
+    /** The same, but with one of these weathers next to it, and that not too near. */
+    settleBy(weather: number, beside: number[]): Spot {
+      let spot: Spot
+      let tries = 0
+      do {
+        spot = this.settle(weather)
+        const border = this.beside(spot, this.at(spot))
+        if (border && border.far > 3 && beside.includes(border.next.weather)) break
+      } while (++tries < 200)
+      return spot
+    },
   }
 }
 export type Places = ReturnType<typeof createPlaces>

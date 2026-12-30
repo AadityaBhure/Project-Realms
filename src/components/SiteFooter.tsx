@@ -19,7 +19,7 @@ export default function SiteFooter() {
           />
         </svg>
       </a>
-      <span className="bar__end">PHASE 00 — INITIALISATION</span>
+      <span className="bar__end">PHASE 01 — ADRIFT</span>
     </footer>
   )
 }

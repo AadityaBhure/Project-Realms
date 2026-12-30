@@ -413,8 +413,12 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
     },
     /** The nearest place to swim that is free of rocks. */
     clear: (x: number, z: number) => clear(on ? near[0]?.isle ?? null : null, x, z),
-    prepare() {
-      drawing.prepare()
+    prepare: drawing.prepare,
+    /**
+     * Makes the nearest island, once all shaders are there: in Firefox whatever is large has to wait for them, with the
+     * page standing still.
+     */
+    rise() {
       // Whoever arrives should see the first lighthouse at once, not a moment later.
       const [first] = chart.around(body.x, body.z, SEEN)
       if (first) drawing.carve(first.isle, 2000)

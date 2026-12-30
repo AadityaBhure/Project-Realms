@@ -1,5 +1,5 @@
 /*
- * The Phase 00 exhibition hall: one analytic fragment shader, no textures, no geometry.
+ * The exhibition hall: one analytic fragment shader, no textures, no geometry.
  *
  * Units are metres. The camera stands at eye height looking down +z towards a freestanding
  * doorway. Light on the floor and columns is the exact irradiance of the rectangular opening
@@ -72,13 +72,52 @@ float doorLight(vec3 p, vec3 n) {
   return abs(sum) / (2.0 * PI);
 }
 
-// What lies through the doorway: a bright, slowly moving haze with the faintest horizon.
+// The light of what lies through the doorway, as the floor mirrors it: too blurred for more than a horizon.
 float beyond(vec2 q) {
   float haze = fbm(vec2(q.x * 1.3 + uTime * 0.025, q.y * 2.2 - uTime * 0.008));
   float sky = mix(1.25, 0.62, smoothstep(1.0, 3.0, q.y));
   float ground = mix(0.34, 0.8, smoothstep(0.0, 1.15, q.y));
   float l = mix(ground, sky, smoothstep(1.02, 1.3, q.y));
   return l + (haze - 0.5) * 0.3;
+}
+
+// Adrift, through the doorway: haze over a slow sea, and a small wooden yacht on the horizon.
+float sea(vec2 way, float pixel) {
+  float haze = fbm(vec2(way.x * 11.0 + uTime * 0.02, way.y * 26.0 - uTime * 0.008));
+  float l = mix(1.3, 0.6, smoothstep(0.0, 0.18, way.y)) + (haze - 0.5) * 0.3;
+
+  // Waves shrink towards the horizon and melt into its light before they become finer than a pixel.
+  float far = 2.4 / max(-way.y, 0.0004);
+  vec2 at = vec2(way.x * far, far);
+  float swell = fbm(vec2(at.x * 0.22 + uTime * 0.05, at.y * 0.3 + uTime * 0.22));
+  float ripple = fbm(vec2(at.x * 0.9 - uTime * 0.1, at.y * 1.5 + uTime * 0.6));
+  float seen = exp(-far / 90.0);
+  float glint = smoothstep(0.52, 0.78, mix(ripple, swell, 0.45)) * exp(-way.x * way.x * 500.0);
+  float water = mix(0.95, 0.2 + 0.32 * swell + 0.9 * glint, seen);
+  water = mix(water, 0.16, 0.25 * smoothstep(0.02, 0.17, -way.y));
+  l = mix(l, water, clamp(0.5 - way.y / pixel, 0.0, 1.0));
+
+  // The yacht, one unit being half her length.
+  const float SIZE = 0.027;
+  float heave = 0.035 * sin(uTime * 0.55), roll = 0.022 * sin(uTime * 0.43 + 1.0);
+  vec2 p = (way - vec2(0.024 + 0.008 * sin(uTime * 0.013), -0.0035)) / SIZE - vec2(0.0, heave);
+  p.y -= roll * p.x;
+  float soft = pixel / SIZE;
+  float sheer = 0.2 + 0.07 * p.x + 0.07 * p.x * p.x;
+  float hull = max(max(p.y - sheer, -p.y - 0.04), max(-p.x - 0.92 + 0.12 * p.y, p.x - 0.8 - 0.62 * p.y));
+  // A low cabin aft, the long wheelhouse with its raked front and three windows, and the tall mast between them.
+  float cabin = sdBox(p - vec2(-0.36, 0.22), vec2(0.27, 0.07)) - 0.02;
+  float lean = p.y - 0.2;
+  float house = max(max(-p.x - 0.04, p.x - 0.52 + 0.35 * lean), abs(p.y - 0.3) - 0.17);
+  float roof = sdBox(p - vec2(0.21, 0.485), vec2(0.29, 0.0)) - 0.02;
+  float mast = sdBox(p - vec2(-0.1, 0.74), vec2(0.0, 0.6)) - 0.013;
+  float yard = sdBox(p - vec2(-0.1, 1.0), vec2(0.06, 0.0)) - 0.007;
+  float panes = max(abs(fract((p.x + 0.02) / 0.155) - 0.5) - 0.31, max(abs(p.y - 0.385) - 0.048, abs(p.x - 0.2125) - 0.23));
+  float boat = max(min(min(min(hull, house), min(cabin, roof)), min(mast, yard)), -panes);
+  l = mix(l, 0.05, clamp(0.5 - boat / soft, 0.0, 1.0));
+  // Her dark image lies broken on the water below.
+  float image = (1.0 - smoothstep(0.5, 0.95, abs(p.x))) * smoothstep(-0.75, -0.04, p.y) * step(p.y, -0.04);
+  return l * (1.0 - 0.6 * image * (0.55 + 0.45 * ripple));
 }
 
 // Two colonnades, intersected as boxes. Returns (distance, light) of the nearest hit
@@ -157,7 +196,7 @@ float scene(vec3 ro, vec3 rd, float columnX, float pixel) {
     if (openCover > 0.0) {
       float back = DOOR_Z + DOOR_DEPTH;
       vec3 b = ro + rd * ((back - ro.z) / rd.z);
-      float inside = beyond(b.xy);
+      float inside = sea(rd.xy, pixel / DOOR_Z);
       // The reveal: inner faces of the slab, lit from the far side.
       float side = (OPENING.x - abs(b.x)) / pixel;
       float head = (OPENING.y - b.y) / pixel;

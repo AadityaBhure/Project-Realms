@@ -43,7 +43,7 @@ vec3 roomlight(vec3 n, mat3 turn, out float open) {
 }`
 
 export function createProbes(model: Model) {
-  const canvas = new OffscreenCanvas(SHEET, SHEET)
+  const canvas = Object.assign(document.createElement('canvas'), { width: SHEET, height: SHEET })
   const pen = canvas.getContext('2d', { willReadFrequently: true })!
   const sheets = model.pictures.light.map((sheet) => {
     pen.drawImage(sheet, 0, 0, SHEET, SHEET)

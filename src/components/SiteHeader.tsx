@@ -4,7 +4,7 @@ export default function SiteHeader() {
       <span>VOGELKOP27</span>
       <span className="status">
         <span className="status__dot" aria-hidden="true" />
-        UNDER DEVELOPMENT
+        FIRST REALM OPEN
       </span>
     </header>
   )

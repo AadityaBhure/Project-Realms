@@ -385,7 +385,7 @@ void main() {
     const frame = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     // Weak graphics get half the samples at edges; the last step smooths the rest.
-    const samples = Math.min(share < 0.75 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) as number)
+    const samples = Math.min(share < 0.75 ? 2 : 4, context.samples)
     const buffers = ([[gl.RGB10_A2, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] as const).map(([format, at]) => {
       const buffer = gl.createRenderbuffer()
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)

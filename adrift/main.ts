@@ -34,7 +34,7 @@ import { createVolume } from './page/volume.ts'
 import { createWords } from './page/words.ts'
 import { createPastimes } from './pastimes/pastimes.ts'
 import type { Context } from './picture/gl.ts'
-import { createContext, createTimer, settled } from './picture/gl.ts'
+import { createContext, createTimer, settled, withoutCard } from './picture/gl.ts'
 import { createPicture } from './picture/picture.ts'
 import type { Quality } from './picture/quality.ts'
 import { createOcean } from './sea/ocean.ts'
@@ -69,11 +69,12 @@ async function start(page: Page, context: Context) {
 
   /** Where the last visit ended, if there was one, and the world to begin with. */
   const last = lastJourney()
+  const slow = withoutCard()
   const first = last?.world ?? READY[0]
-  const graphics = createGraphics(draws)
+  const graphics = createGraphics(draws, slow)
   const { quality } = graphics
   const timer = createTimer(gl)
-  const weather = createWeather(context, { ...first, swell: SWELLS[first.swell][0], tuning: tuningOf(first.fine ?? {}) })
+  const weather = createWeather(context, { ...first, swell: SWELLS[first.swell][0], tuning: tuningOf(first.fine ?? {}), newcomer: !last })
   const picture = createPicture(context, weather.sky, quality)
   const magic = createMagic(context, picture.light, first.magic)
   const music = createMusic()
@@ -374,12 +375,18 @@ async function start(page: Page, context: Context) {
   window.addEventListener('pagehide', () => arrival.over && journey.keep())
 
   sea.prepare(surface)
-  await settled(gl)
+  const asked = performance.now()
+  await settled(gl, (share) => (board.textContent = share ? `Getting the light ready, ${Math.floor(share * 100)}%` : `Getting the light ready${performance.now() - asked > 5000 ? ', a few seconds more' : ''}`))
+  finds.rise()
   board.disabled = false
   board.textContent = last ? 'Go back on board' : phone ? 'Look around' : 'Step aboard'
   if (last) {
     page.left.textContent = welcome(last, distance)
     page.left.hidden = page.anew.hidden = false
+  }
+  if (slow) {
+    page.left.textContent = 'Adrift will be very slow here, because the browser draws without a graphics card. Look for hardware or graphics acceleration in its settings and switch it on.'
+    page.left.hidden = false
   }
   frames.start()
 
@@ -394,5 +401,10 @@ async function start(page: Page, context: Context) {
 
 const page = createPage()
 const context = createContext(page.canvas)
-if (context) void start(page, context)
+if (context) {
+  start(page, context).catch((reason: unknown) => {
+    console.error(reason)
+    page.stop('Adrift could not start in this browser. Try the newest version of it, or another one.')
+  })
+}
 else page.stop('Adrift needs WebGL2 with floating-point textures, which this browser does not offer.')

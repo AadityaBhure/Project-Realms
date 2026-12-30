@@ -16,7 +16,7 @@ An open-source collection of photorealistic, real-time 3D simulations running in
 
 ## Current phase: Realm 001, Adrift
 
-The homepage is still the placeholder of phase 00. **Do not build other realms or the interactive gallery, and do not add dependencies for them, until the owner starts that phase.**
+The homepage is one view: a doorway in a dark hall that opens onto Adrift. **Do not build other realms or the interactive gallery, and do not add dependencies for them, until the owner starts that phase.**
 
 A calm place to be: a true-to-size wooden yacht of your own on an endless sea, to walk on, use and sail. PC and laptop come first; do not cut visual quality or mechanics to suit phones, but weak laptop graphics matter. Six steps, each started only when the owner says so:
 
@@ -25,11 +25,11 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 3. **Make sailing count:** sky and weather belong to places. She sails under the clouds, and into or away from other weather (done 30 December 2026).
 4. **Things to find** at sea: islands, lighthouses, bottles with letters, dolphins, another boat (done 30 December 2026).
 5. **The visit:** arrival, introduction, the boat and the journey kept for next time (done 30 December 2026).
-6. **Release:** real laptops, other browsers, then the link on the homepage.
+6. **Release:** other browsers, weak graphics, and the link on the homepage (built 30 December 2026). A real weak laptop and Safari on a Mac are still to be tried by hand.
 
 ## Adrift
 
-- `adrift/index.html` is its page, at `/adrift/`. It has `noindex` and no link from the homepage until step 6.
+- `adrift/index.html` is its page, at `/adrift/`. The homepage links to it through the doorway and in words.
 - `adrift/main.ts` puts it together. No React there, and nothing is shared with `src/`.
 - The boat's Blender scripts are still only in [Labs](https://github.com/AadityaBhure/Project-Labs), in `aboard/the-boat/blender/`. Never change `boat-*.bin` by hand. Comments that name `the-boat/blender/` mean that folder; numbers they mention must stay the same as there.
 - Labs and Adrift are separate copies. Experiments happen in Labs; do not change that repository from here.
@@ -45,12 +45,15 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 - **Things to find** are in `finds/`. `chart.ts` says what lies where: squares of 5 km from one seed, always the same, and the first lighthouse near the start. `isle.ts` makes the land from numbers and carves it a little in every picture. `shore.ts` tells the water where the shore is, through `context.shore`. `rocks.ts` stops the boat (`afloat.rock` in `yacht.ts`) and swimmers. `dolphins.ts`, `sailor.ts` and `bottle.ts` (with the letters) are how those move. `finds.ts` joins them, `draw.ts` draws them and `sounds.ts` makes what is heard.
 - The rock's noise is a solid picture on unit 5, whose flat picture is the water's: one program may not use both.
 - **Graphics levels** are one list, `STEPS` in `picture/quality.ts`. `draws()` in `main.ts` applies one. Automatic (`page/graphics.ts`) goes down the list when half of the pictures come late for two seconds. A new way to save work belongs in that list.
-- Shaders are made in the background: `createProgram` only starts one, and `settled` waits for all of them. Do not use a program while the page is being built.
+- Shaders are made in the background: `createProgram` only asks for one, and `settled` waits for all of them. Do not use a program while the page is being built, or it stands still. In Firefox anything large that is handed over (an island, a solid picture), and most questions to the graphics card, also wait for all shaders. So `settled` starts them last there, all together, and `finds.rise()` comes after it.
+- **Browsers:** Chrome, Edge, Firefox and Safari's engine draw the same picture. Firefox turns the listener only through `setOrientation`, and can share no sound. `OffscreenCanvas` is not everywhere. When the browser draws without a graphics card (`withoutCard`), the page says so.
+- Automatic graphics remember where they ended (`graphics-found`), and begin one step better next time.
+- A newcomer begins beside mild weather only (`settleBy` in `places.ts`), so that no wall of rain or fog fills the first picture.
 - A shader can read 16 pictures. The boat's and the water's use all of them, so `CROWDED` gives the boat a soft glow in place of the northern lights. The sky and weather own unit 4 and all from 9 up while the boat is drawn; the boat has the rest, and `wet` unit 0 and 16.
 - Never compare depth (`sampler2DShadow`) in a vertex shader: Direct3D then loses the graphics device.
 - `createProbes` must read the light's pictures before `createShip` hands them over.
 - **A visit** is in `visit/`. `journey.ts` keeps the journey every five seconds and when the page is left, but not before someone is on board: place, world, anchor, open doors, moved things, and what was met. `sound()` in it refuses anything damaged; give every new field a check there. The engines are off and the boat lies still on return. The chart hangs on the heading at which the journey began (`found.begins`), so never replace that with where she points now. `arrival.ts` shows her from over the water and brings the eyes on board, through a moment of darkness if something is in the way or someone wants less motion. `guide.ts` is the introduction: one line at a time, gone once it is done.
-- Kept in the browser only, and sent nowhere: `journey`, `introduced`, `worlds`, `logbook`, `patience`, `fishing`, `graphics` and `sound`. A new journey forgets only the first.
+- Kept in the browser only, and sent nowhere: `journey`, `introduced`, `worlds`, `logbook`, `patience`, `fishing`, `graphics`, `graphics-found` and `sound`. A new journey forgets only the first.
 - Every setting under Advanced (`world/fine.ts`) is neutral until someone touches it.
 
 ### After changing something
@@ -111,7 +114,8 @@ Nothing pushed may break the Vercel build or the live site.
 - `src/pages/` holds screens, `src/components/` their parts, `src/styles/` the CSS. There is no router yet; add one only when a second page exists.
 - Keep React for structure. Rendering loops live in plain TypeScript modules (`hallRenderer.ts`) that take DOM elements and return a cleanup function, never in React state.
 - CSS owns layout. The renderer reads the doorway's position from `.hall__doorway`, so `--threshold` and `--door-height` in `home.css` are the only places to move it.
-- `exhibitionHall.glsl.ts` works in metres with analytic intersections; no textures or meshes.
+- `exhibitionHall.glsl.ts` works in metres with analytic intersections; no textures or meshes. `sea()` in it is what lies through the doorway: the yacht's outline follows the real one.
+- The doorway is a link too, hidden from keyboards and screen readers because the link in words does the same.
 - Future realms should be code-split and lazy-loaded, each in its own folder, so the homepage stays small.
 - Add folders and abstractions when there is something to put in them.
 
@@ -138,6 +142,6 @@ Nothing pushed may break the Vercel build or the live site.
 
 ## Assets and licensing
 
-Use original or appropriately licensed assets, and record third-party ones in `THIRD_PARTY_NOTICES.md`. They are not covered by the project's MIT licence. `public/og-image.png` is a 1200×630 render of the homepage scene; redo it if the scene changes noticeably.
+Use original or appropriately licensed assets, and record third-party ones in `THIRD_PARTY_NOTICES.md`. They are not covered by the project's MIT licence. `public/og-image.png` is a 1200×630 render of the homepage scene, and `public/adrift.jpg` of the arrival in Adrift on Ultra; redo them if those change noticeably.
 
 Never commit secrets or environment files.

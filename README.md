@@ -2,27 +2,24 @@
 
 An open-source collection of photorealistic, real-time 3D simulations and interactive environments that run directly in the browser.
 
-**Website:** <https://realms.vogelkop27.com> (live once the deployment and domain are connected)
+**Website:** <https://realms.vogelkop27.com>
 **Author:** Aaditya Bhure · a [Vogelkop27](https://github.com/AadityaBhure) project
 
 ## Vision
 
 REALMS explores physics, nature, engineering, procedural generation, computer graphics and immersive cinematic experiences. The future homepage is a fully interactive, photorealistic architectural exhibition gallery, with a portal to each simulated environment. The gallery itself is Realm 000.
 
-## Current status: Phase 00, initialisation
+## Current status: the first realm is open
 
 ### Implemented
 
-- A full-viewport placeholder homepage: a lit doorway standing in a dark exhibition hall.
+- **001 Adrift** (<https://realms.vogelkop27.com/adrift/>): a wooden yacht of your own on an endless sea, with weather that lies in places you can sail to or away from, day and night, fishing, music, lighthouses and other things to find, and a world to set yourself. The boat waits where you left her: the journey is kept in your browser and sent nowhere. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and is now one program of its own, with graphics from Low to Ultra. It is made for computers; phones get a lighter version.
+- A full-viewport homepage: a doorway in a dark exhibition hall that opens onto Adrift.
 - The hall is drawn by one dependency-free WebGL2 fragment shader, with floor light and a reflection derived from the doorway's geometry.
 - Slow atmospheric drift, a breathing doorway light, subtle cursor parallax and film grain.
 - Reduced-motion support: a single still frame and no animation.
 - A CSS-only doorway when WebGL2 or GPU acceleration is unavailable.
 - Responsive layout, social metadata, favicon and preview image.
-
-### In the works
-
-**001 Adrift** (`/adrift/`): a wooden yacht of your own on an endless sea, with weather that lies in places you can sail to or away from, day and night, fishing, music, lighthouses and other things to find, and a world to set yourself. The boat waits where you left her: the journey is kept in your browser and sent nowhere. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and is now one program of its own, with graphics from Low to Ultra. It is not finished, and the homepage does not link to it yet.
 
 ### Planned
 
@@ -99,7 +96,7 @@ CLAUDE.md          persistent project context
 ## Roadmap
 
 - **Phase 00 (done):** identity, placeholder homepage, repository and deployment setup.
-- **Now:** Realm 001, Adrift.
+- **Open:** Realm 001, Adrift.
 - **Later:** Realm 000, the gallery, as the navigable homepage, and realms 002 to 006, one at a time, each loaded only when visited.
 
 The roadmap has no dates and may change.

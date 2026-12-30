@@ -531,16 +531,18 @@ void main() {
   }
 
   /** 64 numbers each way, without an edge where they begin again. */
-  const noise = gl.createTexture()
-  {
+  let noise: WebGLTexture | null = null
+  function grain() {
     const all = new Uint8Array(64 ** 3)
     for (let i = 0, s = 27; i < all.length; i++) all[i] = (s = (s * 16807) % 2147483647) >> 12
-    bindTexture(gl, NOISE, noise, gl.TEXTURE_3D)
+    const made = gl.createTexture()
+    bindTexture(gl, NOISE, made, gl.TEXTURE_3D)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, all)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     for (const name of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, name, gl.LINEAR)
     for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, name, gl.REPEAT)
+    return made
   }
   const empty = gl.createVertexArray()
   const flying = (most: number, sizes: number[]) => {
@@ -636,7 +638,7 @@ void main() {
       gl.disable(gl.BLEND)
       bindTexture(gl, UNIT, it.heights)
       gl.uniform1i(p.at('uHeights'), UNIT)
-      bindTexture(gl, NOISE, noise, gl.TEXTURE_3D)
+      bindTexture(gl, NOISE, (noise ??= grain()), gl.TEXTURE_3D)
       gl.uniform1i(p.at('uNoise'), NOISE)
       gl.uniform1f(p.at('uSpan'), it.span)
       gl.uniform3fv(p.at('uTo'), sun)

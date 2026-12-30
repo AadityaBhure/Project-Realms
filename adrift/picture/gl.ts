@@ -11,6 +11,8 @@ export interface Context {
   /** Full 32-bit targets if the device can draw to them, 16-bit otherwise. */
   precise: boolean
   anisotropy: { ext: EXT_texture_filter_anisotropic; most: number } | null
+  /** The most samples that a pixel can have. Asked at the start: later on, some browsers finish all their work first. */
+  samples: number
   /** The sun and sky over the sea. Set it before anything that is lit is built. */
   light?: Light
   /** The boat, to keep the water out of. Set it before the sea is built. */
@@ -31,8 +33,16 @@ export function createContext(canvas: HTMLCanvasElement): Context | null {
   return {
     gl,
     precise: full !== null,
+    samples: gl.getParameter(gl.MAX_SAMPLES) as number,
     anisotropy: ext && { ext, most: Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) },
   }
+}
+
+/** Whether the processor draws in place of a graphics card, as when hardware acceleration is switched off. */
+export function withoutCard(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return !gl
 }
 
 export interface Program {
@@ -57,13 +67,31 @@ export function createProgram(gl: Gl, vertex: string, fragment: string): Program
   }
 }
 
-/** Programs that were started and not used yet. */
-const unfinished = new WeakMap<Gl, Set<() => boolean>>()
+/**
+ * While Firefox makes programs, whatever is large and handed to the graphics card has to wait for them, with the page
+ * standing still. So there they are made last, all together: a few at a time takes three times as long.
+ */
+const LATER = navigator.userAgent.includes('Firefox/')
 
-/** Waits until every program started so far has been made, while the page goes on answering. */
-export async function settled(gl: Gl): Promise<void> {
-  const all = unfinished.get(gl)
-  while (all && [...all].some((ready) => !ready())) await new Promise((done) => setTimeout(done, 20))
+interface Waiting {
+  begun: boolean
+  begin(): void
+  ready(): boolean
+}
+/** Programs that were asked for and not used yet. */
+const unfinished = new WeakMap<Gl, Set<Waiting>>()
+
+/** Waits until every program asked for so far has been made, while the page goes on answering. `tell` hears which share of them is there. */
+export async function settled(gl: Gl, tell: (share: number) => void): Promise<void> {
+  const all = [...(unfinished.get(gl) ?? [])]
+  for (const one of all) one.begin()
+  gl.flush()
+  for (;;) {
+    const left = all.filter((one) => !one.ready()).length
+    if (!left) return
+    tell(1 - left / all.length)
+    await new Promise((done) => setTimeout(done, 10))
+  }
 }
 
 /** Has a program made in the background, where the browser can, so that nothing has to wait for it. */
@@ -71,25 +99,51 @@ export function startProgram(gl: Gl, vertex: string, fragment: string): { ready(
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()
   const head = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n'
-  const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, source]) => {
-    const shader = gl.createShader(type)!
-    gl.shaderSource(shader, head + source)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-    return shader
-  })
-  gl.linkProgram(program)
-  const ready = () => !parallel || gl.isContextLost() || (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) as boolean)
+  let shaders: WebGLShader[] = []
+  let mark: WebGLSync | null = null
+  let there = false
+  const one: Waiting = {
+    begun: false,
+    begin() {
+      if (one.begun) return
+      one.begun = true
+      shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, source]) => {
+        const shader = gl.createShader(type)!
+        gl.shaderSource(shader, head + source)
+        gl.compileShader(shader)
+        gl.attachShader(program, shader)
+        return shader
+      })
+      gl.linkProgram(program)
+      // Whoever asks Firefox about a program waits for it. A mark behind it can be asked without waiting.
+      if (LATER) mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    },
+    ready() {
+      if (there || gl.isContextLost()) return true
+      if (!one.begun) return false
+      if (mark) {
+        if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return false
+        gl.deleteSync(mark)
+        mark = null
+      }
+      return (there = !parallel || (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) as boolean))
+    },
+  }
   const others = unfinished.get(gl) ?? new Set()
-  unfinished.set(gl, others.add(ready))
+  unfinished.set(gl, others.add(one))
+  if (!LATER) one.begin()
   return {
-    ready,
+    ready() {
+      one.begin()
+      return one.ready()
+    },
     finish() {
-      others.delete(ready)
+      one.begin()
+      others.delete(one)
       return finishProgram(gl, program, shaders)
     },
     drop() {
-      others.delete(ready)
+      others.delete(one)
       shaders.forEach((s) => gl.deleteShader(s))
       gl.deleteProgram(program)
     },
