@@ -22,7 +22,7 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 
 1. **Move** the finished boat from Labs unchanged (done 30 December 2026).
 2. **Tidy and speed up:** the layers that grew test by test are one program, with graphics levels from Low to Ultra. It looks the same (done 30 December 2026).
-3. **Make sailing count:** sky and weather belong to places. Today only the wind moves the clouds, not the boat.
+3. **Make sailing count:** sky and weather belong to places. She sails under the clouds, and into or away from other weather (done 30 December 2026).
 4. **Things to find** at sea.
 5. **The visit:** arrival, introduction, the boat and the journey kept for next time.
 6. **Release:** real laptops, other browsers, then the link on the homepage.
@@ -41,6 +41,7 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 - **Hands:** each pastime adds a `Use` (`hands/together.ts`). The last one added is asked first and may pass on to `next`. Whoever swims can do nothing else.
 - **Sounds:** each part has a `More` for `createEars`. Everything is synthesised, never a recording. On board it stays soft and cosy.
 - **Light:** `picture.ts` takes the sky under its clouds and keeps all of its light; `magic.ts` adds its own by taking over the names `sky`, `beyond`, `finish` and `SKYLIGHT` in GLSL. `studio.ts` turns it into a picture. The television is drawn after that, never through `finish()`, which bleaches it.
+- **Weather lies in regions** about 8 km apart (`weather/places.ts`) that drift with the wind, 1.3 times as fast as it blows at the sea, like the clouds. At most two weathers are drawn at a time, with a border between them (`weather/change.ts`); the shaders work it out for every place in `turnedAt()` with the same sum as `share()`, so change both together. A border far off may come and go within 30 seconds; the weather around her changes only by crossing one, or when someone chooses another.
 - **Graphics levels** are one list, `STEPS` in `picture/quality.ts`. `draws()` in `main.ts` applies one. Automatic (`page/graphics.ts`) goes down the list when half of the pictures come late for two seconds. A new way to save work belongs in that list.
 - Shaders are made in the background: `createProgram` only starts one, and `settled` waits for all of them. Do not use a program while the page is being built.
 - A shader can read 16 pictures. The boat's and the water's use all of them, so `CROWDED` gives the boat a soft glow in place of the northern lights. The sky and weather own unit 4 and all from 9 up while the boat is drawn; the boat has the rest, and `wet` unit 0 and 16.
@@ -58,6 +59,7 @@ Most of it runs in Node without a browser. Do these checks as long as they apply
 - **Fishing** (`tackle.ts`, `fish.ts`): a few hundred trips; compare waits, fights and broken lines.
 - **Anchor** (`anchor.ts`): ten minutes in a light wind, a breeze and a gale, with 45 and 90 metres of chain.
 - **Overboard** (`swimmer.ts`): fall in while under way, eight times in each wind. Everyone gets back, never with the eyes under water or near a turning propeller.
+- **Weather in regions** (`places.ts`, `change.ts`): sail for hours in Node, still, against the wind and with it, and also choose weathers in quick succession. Nothing may jump. At about 8 knots straight towards other weather, she should reach it in 5 to 15 minutes.
 - **Magic's small lights and gulls** (`lights.ts`, `gulls.ts`): none may go through the boat. The lights belong to the sea, so she sails past them.
 - **Light:** let dusk and dawn pass at a day in 5 minutes. The brightness may not jump.
 - **Picture:** the same places in all ready-made worlds, before and after, on Low and High. In development `window.__aboard.shot()` makes a picture from any place, and `page/checks.ts` has the rest.

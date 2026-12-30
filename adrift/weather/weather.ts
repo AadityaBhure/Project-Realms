@@ -17,18 +17,31 @@ import { createDrops } from './drops.ts'
 import type { Gull } from './gulls.ts'
 import { createGulls } from './gulls.ts'
 import { createLightning } from './lightning.ts'
+import type { Border } from './places.ts'
+import { createPlaces } from './places.ts'
 import { createShipped } from './shipped.ts'
 import { createSkies } from './sounds.ts'
 import { createThrown } from './thrown.ts'
 import { createVeil } from './veil.ts'
 import type { Weather } from './weathers.ts'
-import { NEXT, WEATHERS } from './weathers.ts'
+import { WEATHERS } from './weathers.ts'
 import { createWet } from './wet.ts'
 
 /** How long a change may take, in seconds. */
 const LENGTHS: [number, string][] = [[20, '20 seconds'], [40, '40 seconds'], [90, 'a minute and a half'], [300, '5 minutes'], [900, '15 minutes']]
 /** Swell from far away, which comes whatever the wind does here: its height in metres and seconds between waves. */
 export type Swell = [number, number]
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+/** Where the nearest other weather is, in words. */
+function whereabouts(edge: Border | null): string {
+  if (!edge) return 'Sail on, or wait for the wind, and other weather comes.'
+  const past = edge.far < 0
+  const name = WEATHERS[(past ? edge.own : edge.next).weather].name
+  const [x, z] = edge.way.map((v) => (past ? -v : v))
+  const point = POINTS[Math.round((((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360) / 45) % 8]
+  const far = Math.abs(edge.far)
+  return far < 1 ? `${name}: right here, to the ${point}.` : `${name}: ${Math.round(far)} km to the ${point}.`
+}
 /** What someone set by hand, which stays whatever weather comes. What is left out comes with the weather. */
 export interface Tuning {
   clouds: Partial<CloudSettings>
@@ -44,22 +57,23 @@ const EASED = ['align', 'windAngle', 'swellAngle', 'crossHeight', 'crossPeriod',
 export interface Steering {
   /** Its place in `WEATHERS`. */
   weather?: number
-  /** Whether it changes by itself. */
+  /** Whether other places have other weather. */
   alone?: boolean
   /** Null leaves it to the weather. */
   swell?: Swell | null
   tuning?: Tuning
 }
 
-/** `first` is the weather to begin with, by its name. */
-export function createWeather(context: Context, first: string) {
-  let chosen = WEATHERS.findIndex((w) => w.name === first)
+/** `first` is the weather to begin with, by its name, and whether other places have other weather. */
+export function createWeather(context: Context, first: { weather: string; alone: boolean }) {
+  let chosen = WEATHERS.findIndex((w) => w.name === first.weather)
   let length = 1
-  let alone = false
-  /** Seconds until the weather changes by itself. */
-  let rest = 0
+  let { alone } = first
   let turnSea: (to: Settings, seconds: number) => void = () => undefined
   let refresh = () => {}
+  /** Says where other weather lies, now and then. */
+  let tell = () => {}
+  let since = 0
 
   // ---------------------------------------------------------------- what someone set, and what the weather brings
 
@@ -82,7 +96,9 @@ export function createWeather(context: Context, first: string) {
   // ---------------------------------------------------------------- what it is made of
 
   const skies = createSkies()
-  const change = createChange('everywhere', WEATHERS[chosen], { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
+  const places = createPlaces(Math.floor(Math.random() * 1e6))
+  const change = createChange(WEATHERS[chosen], places, (i) => fit(WEATHERS[i]), { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
+  change.place(alone, places.settle(chosen))
   const veil = createVeil(context)
   const lightning = createLightning(context, window.matchMedia('(prefers-reduced-motion: reduce)').matches, (strike) => skies.struck(strike))
   const shipped = createShipped()
@@ -111,20 +127,27 @@ export function createWeather(context: Context, first: string) {
   function begin(i: number, seconds = LENGTHS[length][0]) {
     chosen = i
     change.start(fit(WEATHERS[i]), seconds)
-    rest = 20 + 0.6 * LENGTHS[length][0]
+    change.place(alone, places.settle(i))
     refresh()
   }
 
   /** Before each picture: moves the clouds on, turns the sea, and lets rain and spray fall. */
   function step(clouds: Clouds, { view, dt, state, sun, turnSea: turn }: Moment, { ship, body, afloat, things, water }: Bench) {
     turnSea = turn
-    if (alone && change.done >= 1 && (rest -= dt) <= 0) {
-      const ways = NEXT[chosen]
-      begin(ways[Math.floor(Math.random() * ways.length)])
-    }
     blows = [Math.cos(state.windAngle) * here.wind, Math.sin(state.windAngle) * here.wind]
-    change.step(dt, blows)
+    // Wind up there is stronger than at the sea. Clouds and weather go past with it, and as she sails.
+    const passes: [number, number] = [1.3 * blows[0] - body.vx, 1.3 * blows[1] - body.vz]
+    change.step(dt, [(-passes[0] * dt) / 1000, (-passes[1] * dt) / 1000])
     here = change.here()
+    // She came into other weather.
+    if (change.region && change.settled && change.region.weather !== chosen) {
+      chosen = change.region.weather
+      refresh()
+    }
+    if ((since += dt) > 1) {
+      since = 0
+      tell()
+    }
     Object.assign(state, { wind: here.wind, swellHeight: here.swell, swellPeriod: here.period, fetch: here.fetch })
     if (rolls) {
       const goal = swellOf(here)
@@ -139,7 +162,7 @@ export function createWeather(context: Context, first: string) {
     }
 
     veil.set({ from: change.from, to: change.to, wind: blows })
-    const flash = lightning.step(dt, Math.max(change.from.strikes, change.done >= 1 ? 0 : change.to.strikes), (x, z) => {
+    const flash = lightning.step(dt, Math.max(change.from.strikes, change.to.strikes), (x, z) => {
       const at = change.at(x, z)
       // No lightning before the clouds for it are there.
       return at.clouds.tall > 3 ? at.strikes : 0
@@ -147,8 +170,7 @@ export function createWeather(context: Context, first: string) {
     strong = flash.strong
     veil.light(flash)
     clouds.turnTo(change.turning(), here.clouds)
-    // Wind up there is stronger than at the sea.
-    clouds.step(dt, dt, [blows[0] * 1.3, blows[1] * 1.3], view)
+    clouds.step(dt, passes, view)
 
     const rain = veil.now.rain
     if (early > 0) {
@@ -177,7 +199,7 @@ export function createWeather(context: Context, first: string) {
   if (import.meta.env.DEV) {
     Object.assign(window, {
       __weather: {
-        change, veil, lightning, gulls, wet, skies, blows: () => blows, shipped, thrown,
+        change, places, veil, lightning, gulls, wet, skies, blows: () => blows, shipped, thrown,
         set(i: number) {
           chosen = i
           early = 3
@@ -211,15 +233,22 @@ export function createWeather(context: Context, first: string) {
     controls(tools: Tools, more: Tools) {
       const kinds = tools.choice('Weather', WEATHERS.map((w) => w.name), chosen, (i) => begin(i))
       const about = tools.note()
-      const changes = tools.choice('Changes', ['When I choose', 'By itself'], 0, (i) => {
+      const changes = tools.choice('Other weather', ['Only when I choose it', 'In other places'], 0, (i) => {
         alone = i === 1
-        rest = 3
+        change.place(alone, alone ? places.settle(chosen) : undefined)
+        tell()
       })
+      const beside = tools.note()
+      tell = () => {
+        const text = alone ? whereabouts(change.edge) : ''
+        if (beside.textContent !== text) beside.textContent = text
+      }
       more.choice('A change takes', LENGTHS.map(([, name]) => name), length, (i) => (length = i))
       refresh = () => {
         kinds.selectedIndex = chosen
         about.textContent = WEATHERS[chosen].about
         changes.selectedIndex = alone ? 1 : 0
+        tell()
       }
       refresh()
     },
@@ -229,7 +258,10 @@ export function createWeather(context: Context, first: string) {
     get now() { return { weather: chosen, alone, cover: here.clouds.cover, sight: here.sight, here, swell: rolls ?? swellOf(here) } },
     /** Another weather or swell, in so many seconds. */
     set(to: Steering, seconds?: number) {
-      if (to.alone !== undefined) alone = to.alone
+      if (to.alone !== undefined && to.alone !== alone) {
+        alone = to.alone
+        change.place(alone, alone ? places.settle(chosen) : undefined)
+      }
       let [shape, sea] = [false, false]
       if (to.tuning) {
         const own = ({ clouds, air }: Tuning) => JSON.stringify([clouds, air])
@@ -245,10 +277,12 @@ export function createWeather(context: Context, first: string) {
       }
       // If the weather changes as well, that turns the sea.
       if (to.weather !== undefined && to.weather !== chosen) begin(to.weather, seconds)
-      else if (shape) change.start(fit(WEATHERS[chosen]), change.done >= 1 ? 3 : 9)
+      else if (shape) change.start(fit(WEATHERS[chosen]), change.settled ? 3 : 9)
       else if (sea) turnSea(seaOf(change.aim), to.tuning ? 4 : 12)
       refresh()
     },
+    /** Rain and fog in every picture, or in every second one. */
+    quality: (fine: boolean) => (veil.always = fine),
     /** Something falls into the sea, at a place in the world. */
     splash: thrown.burst,
     /** Someone wet drips on the deck: so many litres. */

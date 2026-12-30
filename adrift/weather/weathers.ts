@@ -41,9 +41,6 @@ export const WEATHERS: Weather[] = [
   { ...calm, name: 'Sea fog', about: 'Mild, damp air over cold water. The sun may be shining above it.', clouds: sky('Clear', { high: 0.25 }), sight: 0.25, fogTop: 0.14, wind: 3, swell: 0.75, period: 10, fetch: 40_000 },
 ]
 
-/** What tends to follow what, when the weather changes by itself. */
-export const NEXT: number[][] = [[1, 9], [2, 3, 5, 0], [5, 1, 3], [4, 6, 1], [3, 6, 9], [7, 1, 2], [8, 5, 3], [5, 6], [5, 2], [0, 3]]
-
 /** A place between two weathers. */
 export function between(a: Weather, b: Weather, part: number): Weather {
   if (part <= 0) return a

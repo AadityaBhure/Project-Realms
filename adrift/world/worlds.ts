@@ -16,7 +16,7 @@ export interface World {
   /** Seconds that pass in one of ours. */
   pace: number
   weather: string
-  /** Whether the weather changes by itself. */
+  /** Whether other places have other weather. */
   alone: boolean
   /** Its place in `SWELLS`. */
   swell: number
@@ -28,7 +28,7 @@ export interface World {
 }
 
 export const READY: World[] = [
-  { name: 'Evening turns to magic', at: 'Golden hour', pace: 72, weather: 'Fair', alone: false, swell: 0, magic: 1, lamps: [true, false, false] },
+  { name: 'Evening turns to magic', at: 'Golden hour', pace: 72, weather: 'Fair', alone: true, swell: 0, magic: 1, lamps: [true, false, false] },
   { name: 'An ordinary day', at: 'Sunrise', pace: 72, weather: 'Fair', alone: true, swell: 0, magic: 0, lamps: [false, false, false] },
   { name: 'Night of magic', at: 'Milky Way', pace: 0, weather: 'Clear', alone: false, swell: 1, magic: 1, lamps: [true, false, false] },
   { name: 'Sunset over a huge swell', at: 'Sunset', pace: 0, weather: 'Clear', alone: false, swell: 4, magic: 0, lamps: [false, false, false] },

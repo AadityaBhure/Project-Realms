@@ -64,7 +64,7 @@ async function start(page: Page, context: Context) {
   const graphics = createGraphics(draws)
   const { quality } = graphics
   const timer = createTimer(gl)
-  const weather = createWeather(context, READY[0].weather)
+  const weather = createWeather(context, READY[0])
   const picture = createPicture(context, weather.sky, quality)
   const magic = createMagic(context, picture.light, READY[0].magic)
   const music = createMusic()
@@ -263,6 +263,7 @@ async function start(page: Page, context: Context) {
   function draws(to: Quality) {
     ratio = Math.min(to.most, Math.max(to.least, window.devicePixelRatio))
     magic.quality(to.fine)
+    weather.quality(to.fine)
     picture.quality(to)
     ship.quality(to)
     sea.quality(to)

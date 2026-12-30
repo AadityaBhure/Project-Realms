@@ -40,6 +40,8 @@ export interface Turning {
   scales: [[number, number], [number, number]]
   /** Where the change is heading, x and z. */
   heading: [number, number]
+  /** Where the viewer is along that and across it, so that the bends of the edge stay where they are. */
+  past: [number, number]
   /** Kilometres the edge has come past the viewer and how gradual it is, or with 0 for that, the share turned everywhere. */
   come: number
   soft: number

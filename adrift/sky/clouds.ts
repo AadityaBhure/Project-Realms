@@ -359,14 +359,14 @@ void main() { colour = vec4(shadeAt(fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uT
     gl.uniform1i(p.at('uMap'), 10)
     gl.uniform1i(p.at('uBillows'), 11)
     gl.uniform1i(p.at('uThrough'), 12)
-    const { clouds: both, heading, come, soft, most, least } = turning
+    const { clouds: both, heading, past, come, soft, most, least } = turning
     gl.uniform4fv(p.at('uLows[0]'), both.flatMap(lowOf))
     gl.uniform2fv(p.at('uRises[0]'), both.flatMap(riseOf))
     gl.uniform3fv(p.at('uCrowds[0]'), both.flatMap(crowdOf))
     gl.uniform4fv(p.at('uHighs[0]'), both.flatMap(highOf))
     gl.uniform4f(p.at('uScales'), ...turning.scales[0], ...turning.scales[1])
     gl.uniform4f(p.at('uTurning'), ...heading, come, soft)
-    gl.uniform2f(p.at('uEdges'), most, least)
+    gl.uniform4f(p.at('uEdges'), most, least, ...past)
     // Only skies that show anywhere count, or clear air would be searched for the clouds to come.
     const there = both.filter((c, i) => c.cover > 0.01 && (soft > 0 ? (i ? most > 0 : least < 1) : i ? come > 0 : come < 1))
     const top = (c: CloudSettings) => c.base + c.tall + Math.max(0, riseOf(c)[0] - riseOf(c)[1])
@@ -510,7 +510,7 @@ void main() {
   /** Pictures painted a moment ago keep up with the light, also when time jumps from day to night. */
   const brighter = (p: Picture) => Math.min(3, glow() / p.glow)
 
-  /** How far the wind has come since a picture was painted. */
+  /** How far the clouds have gone past since a picture was painted. */
   const sinceThen = (p: Picture): [number, number] => [wind.map[0] - p.drift[0], wind.map[1] - p.drift[1]]
 
   const bindOver = (p: Program) => {
@@ -727,16 +727,14 @@ void main() {
       detail = next
       front.rebuild(detail)
     },
-    /** One frame's worth of painting. `moved` is how many seconds passed in the sky, `dt` in the room. */
-    step(moved: number, dt: number, blows: [number, number], view: View) {
+    /** One frame's worth of painting. `passes` is how fast the clouds go past the viewer, m/s. */
+    step(dt: number, passes: [number, number], view: View) {
       // Only a first picture that nobody waited for has to stop here until its programs are made.
       take(!painter)
-      const carried = (Math.hypot(blows[0], blows[1]) * moved) / 1000
-      wind.map[0] += (blows[0] * moved) / 1000
-      wind.map[1] += (blows[1] * moved) / 1000
-      // Clouds change as slowly as real ones. When time is sped up they change faster too, but far less
-      // than the clock, or they would seem to boil away.
-      wind.age += Math.sqrt(moved * dt)
+      const carried = (Math.hypot(...passes) * dt) / 1000
+      wind.map[0] += (passes[0] * dt) / 1000
+      wind.map[1] += (passes[1] * dt) / 1000
+      wind.age += dt
 
       const soon = 1 - Math.exp(-dt / 0.6)
       for (let c = 0; c < 3; c++) now.sky[c] += (then.sky[c] - now.sky[c]) * soon

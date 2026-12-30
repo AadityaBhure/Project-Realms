@@ -24,7 +24,7 @@ uniform vec3 uCrowds[2];
 uniform vec4 uHighs[2];
 uniform vec4 uScales;   // how much finer than drawn, in the first and in the second
 uniform vec4 uTurning;  // where the change is heading, how far it has come, how gradual it is: 0 if the same everywhere
-uniform vec2 uEdges;    // how much of the new there may be at all, and how much there must be
+uniform vec4 uEdges;    // how much of the new there may be at all, how much there must be, and where the viewer is along and across
 uniform vec2 uBounds;   // nothing of the low cloud is below or above these
 uniform vec3 uAbout;    // lowest underside, spread and height of clouds near the viewer
 vec4 uLow, uHigh;
@@ -35,9 +35,9 @@ float crowd;
 float turned;
 float turnedAt(vec2 q) {
   if (uTurning.w <= 0.0) return uTurning.z;
-  float along = dot(q, uTurning.xy), across = dot(q, vec2(-uTurning.y, uTurning.x));
-  // The edge is not a straight line.
-  float bends = 1.1 * sin(across * 0.31 + 1.0) + 0.7 * sin(across * 0.83 + 0.12 * along);
+  float along = dot(q, uTurning.xy), across = dot(q, vec2(-uTurning.y, uTurning.x)) + uEdges.w;
+  // The edge is not a straight line. It bends more where it is wide.
+  float bends = uTurning.w / 3.5 * (1.1 * sin(across * 0.31 + 1.0) + 0.7 * sin(across * 0.83 + 0.12 * (along + uEdges.z)));
   return max(uEdges.x * smoothstep(-uTurning.w, uTurning.w, uTurning.z - along + bends), uEdges.y);
 }
 void weatherAt(vec2 q) {

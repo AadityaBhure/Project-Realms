@@ -32,7 +32,7 @@ export interface Quality {
 const best: Quality = { name: 'Ultra', most: 2, least: 1.5, share: 1, clouds: 3, shade: 4096, mirror: 1, fine: true, foam: 1024, waves: 256, mesh: 'close', wake: true, late: 20 }
 const high: Quality = { ...best, name: 'High', least: 1, clouds: 2, shade: 2048 }
 const medium: Quality = { ...high, name: 'Medium', most: 1.5, clouds: 1, mirror: 4, fine: false, foam: 512, mesh: 'wide' }
-const low: Quality = { ...medium, name: 'Low', most: 1, share: 0.6, clouds: 0, mirror: 8, waves: 128, mesh: 'widest', late: 36 }
+const low: Quality = { ...medium, name: 'Low', most: 1, share: 0.56, clouds: 0, mirror: 8, waves: 128, mesh: 'widest', late: 36 }
 
 export const STEPS: Quality[] = [
   best,

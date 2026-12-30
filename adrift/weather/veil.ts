@@ -232,6 +232,9 @@ void main() {
   let turn = 0
   let glow = 1
   let seconds = 0
+  /** Whether it is drawn in every picture or only in every second one, and seconds since it was drawn. */
+  let always = true
+  let waited = 0
 
   const falls = (w: Weather) => [w.rain, w.showery, w.sight >= CLEAR ? 0 : 3.912 / w.sight, w.fogTop]
 
@@ -276,13 +279,16 @@ void main() {
       if (any) {
         const { lamp, dt } = lighting
         const same = lately && lamp[0] * lately.lamp[0] + lamp[1] * lately.lamp[1] + lamp[2] * lately.lamp[2] > 0.9994 && Math.abs(Math.log(glow / lately.glow)) < 0.3
+        waited += dt
+        if (same && !always && waited < 1.5 * dt) return look(dt)
         lately = { lamp, glow }
         turn = (turn + 0.61803399) % 1
         gl.disable(gl.DEPTH_TEST)
         if (same) gl.enable(gl.BLEND)
         else gl.disable(gl.BLEND)
         gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
-        gl.blendColor(0, 0, 0, 1 - Math.exp(-dt / 0.25))
+        gl.blendColor(0, 0, 0, 1 - Math.exp(-waited / 0.25))
+        waited = 0
         gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
         gl.viewport(0, 0, WIDE, HIGH)
         program.use()
@@ -306,6 +312,9 @@ void main() {
     now,
     set(next: Air) {
       air = next
+    },
+    set always(to: boolean) {
+      always = to
     },
     light(next: Flash) {
       flash = next
