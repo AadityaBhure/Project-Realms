@@ -1,0 +1,508 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  color-scheme: dark;
+  font: 1rem/1.45 'Archivo Variable', system-ui, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #16262c;
+  color: #eef3f2;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+/* Where you are, top left; controls, right. */
+
+header,
+.panel {
+  position: fixed;
+  background: rgb(16 28 33 / 82%);
+  border-radius: 3px;
+}
+
+header,
+.panel {
+  top: max(0.75rem, env(safe-area-inset-top));
+}
+
+header {
+  left: max(0.75rem, env(safe-area-inset-left));
+}
+
+header {
+  max-width: 19rem;
+  padding: 0.4rem 1rem 0.9rem;
+}
+
+header nav {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+h1 {
+  margin: 0.4rem 0 0;
+  font-size: 2rem;
+  font-stretch: 62%;
+  font-weight: 750;
+  line-height: 1;
+}
+
+header p {
+  margin: 0.4rem 0 0;
+}
+
+nav a {
+  padding: 0.4rem 0;
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+nav a:hover {
+  color: #f08cac;
+}
+
+.panel {
+  right: max(0.75rem, env(safe-area-inset-right));
+  max-height: calc(100% - 1.5rem);
+  overflow-y: auto;
+}
+
+.panel[open] {
+  width: min(19rem, calc(100vw - 1.5rem));
+}
+
+summary {
+  padding: 0.7rem 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+p.panel {
+  max-width: 19rem;
+  margin: 0;
+  padding: 0.9rem;
+}
+
+form {
+  margin: 0;
+  padding: 0 0.9rem 0.9rem;
+}
+
+form label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 0.9375rem;
+}
+
+form input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 2rem;
+  margin: 0;
+  accent-color: #e8638c;
+}
+
+form .toggle {
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+}
+
+.toggle input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: #e8638c;
+}
+
+.help {
+  margin: 0.75rem 0;
+  font-size: 0.9375rem;
+  color: #c3d0d2;
+}
+
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+form details {
+  border-top: 1px solid rgb(255 255 255 / 16%);
+}
+
+form details summary {
+  padding: 0.6rem 0;
+  font-size: 0.9375rem;
+}
+
+form details label {
+  padding-bottom: 0.2rem;
+}
+
+form output {
+  color: #c3d0d2;
+}
+
+form select {
+  min-height: 2.25rem;
+  margin: 0.3rem 0 0.6rem;
+  padding: 0 0.4rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.buttons button {
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 2px;
+  background: #eef3f2;
+  color: #16262c;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons button:hover {
+  background: #f08cac;
+}
+
+.buttons button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Laptops: the controls fit without scrolling. */
+@media (max-height: 52rem) {
+  form input[type='range'] {
+    height: 1.4rem;
+  }
+
+  form details summary {
+    padding: 0.4rem 0;
+  }
+
+  .help {
+    margin: 0.5rem 0;
+  }
+}
+
+/* Small screens: the controls open from the bottom. */
+@media (max-width: 44rem), (max-height: 30rem) {
+  header {
+    max-width: min(16rem, calc(100vw - 3.5rem));
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  header p {
+    display: none;
+  }
+
+  .panel {
+    top: auto;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-height: 60%;
+    z-index: 1;
+  }
+}
+
+/* What is on screen while walking: as little as possible. */
+
+.locked canvas {
+  cursor: none;
+}
+
+.dot {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 85%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.dot[hidden],
+.aim[hidden],
+.helm[hidden],
+.board[hidden] {
+  display: none;
+}
+
+.aim,
+.helm {
+  position: fixed;
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 3px;
+  background: rgb(16 28 33 / 82%);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.aim {
+  top: calc(50% + 2.2rem);
+  font-weight: 650;
+}
+
+.aim.low {
+  top: auto;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Something to read, not to press. */
+.aim.only {
+  font-weight: 400;
+}
+
+.helm {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  position: fixed;
+  bottom: 16%;
+  left: 50%;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: 3px;
+  background: #e8638c;
+  color: #16262c;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.board:hover:not(:disabled) {
+  background: #f08cac;
+}
+
+.board:disabled {
+  background: rgb(16 28 33 / 82%);
+  color: #eef3f2;
+  cursor: default;
+}
+
+.board:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.9rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.keys dt {
+  font-weight: 650;
+}
+
+.keys dd {
+  margin: 0;
+  color: #c3d0d2;
+}
+
+/* While walking, the signs and controls step back. */
+.locked header,
+.locked .panel {
+  opacity: 0;
+  pointer-events: none;
+}
+
+header,
+.panel {
+  transition: opacity 0.25s;
+}
+
+/* The panel of a world, and what is said while its controls are out of sight. */
+
+.world__keep {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.6rem;
+}
+
+.world__keep input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.world__keep button {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 2px;
+  background: #eef3f2;
+  color: #16262c;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.world__keep button:hover {
+  background: #f08cac;
+}
+
+.world__keep button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.world__keep button[hidden],
+.world__note[hidden] {
+  display: none;
+}
+
+form .help:empty {
+  display: none;
+}
+
+.world__note {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 3px;
+  background: rgb(16 28 33 / 82%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Every single setting. */
+
+.fine details {
+  border-top: 1px solid rgb(255 255 255 / 9%);
+}
+
+.fine small {
+  float: right;
+  color: #f08cac;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.fine [hidden] {
+  display: none;
+}
+
+.fine__top {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.fine__top input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.fine button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.fine button:hover {
+  color: #f08cac;
+}
+
+.fine button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.fine__row {
+  position: relative;
+  padding-bottom: 0.2rem;
+}
+
+.fine__row label {
+  column-gap: 0.75rem;
+  padding: 0;
+}
+
+.fine__row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fine__row.own output {
+  color: #f08cac;
+}
+
+/* Beside the slider, which makes room for it. */
+.fine__row > button {
+  position: absolute;
+  right: 0;
+  bottom: 0.5rem;
+}
+
+.fine__row.own input {
+  width: calc(100% - 3.25rem);
+}

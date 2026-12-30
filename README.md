@@ -22,7 +22,7 @@ REALMS explores physics, nature, engineering, procedural generation, computer gr
 
 ### In the works
 
-**001 Adrift** (`/adrift/`): a wooden yacht of your own on an endless sea, with weather, day and night, fishing, music and a world to set yourself. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and was moved here unchanged. It is not finished, and the homepage does not link to it yet.
+**001 Adrift** (`/adrift/`): a wooden yacht of your own on an endless sea, with weather, day and night, fishing, music and a world to set yourself. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and is now one program of its own, with graphics from Low to Ultra. It is not finished, and the homepage does not link to it yet.
 
 ### Planned
 
@@ -81,7 +81,16 @@ src/
   App.tsx
   main.tsx
 index.html         metadata
-adrift/            Realm 001: its page, and all of its code and data
+adrift/            Realm 001, Adrift
+  main.ts          puts everything together and makes each picture
+  boat/            the yacht: her model, how she moves and what can be used on her
+  sea/  sky/       waves, foam and wake; sun, moon, stars and clouds
+  weather/  magic/ rain, fog, lightning and gulls; nights with northern lights
+  hands/           what someone on board can pick up and do
+  music/  fishing/  pastimes/  overboard/
+  sound/           engines, water and everything that is struck, all made as it plays
+  picture/         from light to screen, and the graphics levels
+  world/  page/    the world settings; the page, its panel and its keys
 CLAUDE.md          persistent project context
 ```
 

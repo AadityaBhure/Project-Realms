@@ -21,7 +21,7 @@ The homepage is still the placeholder of phase 00. **Do not build other realms o
 A calm place to be: a true-to-size wooden yacht of your own on an endless sea, to walk on, use and sail. PC and laptop come first; do not cut visual quality or mechanics to suit phones, but weak laptop graphics matter. Six steps, each started only when the owner says so:
 
 1. **Move** the finished boat from Labs unchanged (done 30 December 2026).
-2. **Tidy and speed up:** merge the layers that grew test by test into one program, with graphics levels. It must look the same.
+2. **Tidy and speed up:** the layers that grew test by test are one program, with graphics levels from Low to Ultra. It looks the same (done 30 December 2026).
 3. **Make sailing count:** sky and weather belong to places. Today only the wind moves the clouds, not the boat.
 4. **Things to find** at sea.
 5. **The visit:** arrival, introduction, the boat and the journey kept for next time.
@@ -31,10 +31,37 @@ A calm place to be: a true-to-size wooden yacht of your own on an endless sea, t
 
 - `adrift/index.html` is its page, at `/adrift/`. It has `noindex` and no link from the homepage until step 6.
 - `adrift/main.ts` puts it together. No React there, and nothing is shared with `src/`.
-- The folders under `adrift/` keep the layout of Labs (`aboard`, `fluid-dynamics`, `sky`, `sound`, `visuals`), so that each file can be compared with its original until step 2. How they work together, and what to test after changing them, is in the `CLAUDE.md` of [Project-Labs](https://github.com/AadityaBhure/Project-Labs).
-- The boat's Blender scripts are still only in Labs, in `aboard/the-boat/blender/`. Never change `boat-*.bin` by hand.
+- The boat's Blender scripts are still only in [Labs](https://github.com/AadityaBhure/Project-Labs), in `aboard/the-boat/blender/`. Never change `boat-*.bin` by hand. Comments that name `the-boat/blender/` mean that folder; numbers they mention must stay the same as there.
 - Labs and Adrift are separate copies. Experiments happen in Labs; do not change that repository from here.
 - Mute automated browsers on this page.
+
+### How it fits together
+
+- `main.ts` makes the parts in order (light, boat, sea, then what someone can do) and `render()` makes each picture in order. `Bench` and `Moment` in `bench.ts` are what parts are given. Nothing wraps or replaces another part's functions.
+- **Hands:** each pastime adds a `Use` (`hands/together.ts`). The last one added is asked first and may pass on to `next`. Whoever swims can do nothing else.
+- **Sounds:** each part has a `More` for `createEars`. Everything is synthesised, never a recording. On board it stays soft and cosy.
+- **Light:** `picture.ts` takes the sky under its clouds and keeps all of its light; `magic.ts` adds its own by taking over the names `sky`, `beyond`, `finish` and `SKYLIGHT` in GLSL. `studio.ts` turns it into a picture. The television is drawn after that, never through `finish()`, which bleaches it.
+- **Graphics levels** are one list, `STEPS` in `picture/quality.ts`. `draws()` in `main.ts` applies one. Automatic (`page/graphics.ts`) goes down the list when half of the pictures come late for two seconds. A new way to save work belongs in that list.
+- Shaders are made in the background: `createProgram` only starts one, and `settled` waits for all of them. Do not use a program while the page is being built.
+- A shader can read 16 pictures. The boat's and the water's use all of them, so `CROWDED` gives the boat a soft glow in place of the northern lights. The sky and weather own unit 4 and all from 9 up while the boat is drawn; the boat has the rest, and `wet` unit 0 and 16.
+- Never compare depth (`sampler2DShadow`) in a vertex shader: Direct3D then loses the graphics device.
+- `createProbes` must read the light's pictures before `createShip` hands them over.
+- Saved worlds, the logbook, the cards, and the choices of graphics and sound are kept in the browser only.
+- Every setting under Advanced (`world/fine.ts`) is neutral until someone touches it.
+
+### After changing something
+
+Most of it runs in Node without a browser. Do these checks as long as they apply; the tables of numbers are on the pages of the tests in Labs.
+
+- **How she moves** (`yacht.ts`): speed, turning and rolling in every sea. Mix extreme settings: she must not turn over.
+- **Loose things** (`falling.ts`, `touching.ts`): at rest nothing may move; in a roll of 30 degrees nothing may leave the boat.
+- **Fishing** (`tackle.ts`, `fish.ts`): a few hundred trips; compare waits, fights and broken lines.
+- **Anchor** (`anchor.ts`): ten minutes in a light wind, a breeze and a gale, with 45 and 90 metres of chain.
+- **Overboard** (`swimmer.ts`): fall in while under way, eight times in each wind. Everyone gets back, never with the eyes under water or near a turning propeller.
+- **Magic's small lights and gulls** (`lights.ts`, `gulls.ts`): none may go through the boat. The lights belong to the sea, so she sails past them.
+- **Light:** let dusk and dawn pass at a day in 5 minutes. The brightness may not jump.
+- **Picture:** the same places in all ready-made worlds, before and after, on Low and High. In development `window.__aboard.shot()` makes a picture from any place, and `page/checks.ts` has the rest.
+- **Speed:** time each draw with `EXT_disjoint_timer_query_webgl2` on weak graphics. Leaving parts out one at a time misleads, because the chip changes its pace.
 
 ## Technology stack
 
