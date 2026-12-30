@@ -14,15 +14,33 @@ Persistent context for Claude Code sessions in this repository.
 
 An open-source collection of photorealistic, real-time 3D simulations running in the browser, covering physics, nature, engineering, procedural generation and cinematic environments. The homepage eventually becomes an explorable architectural gallery (Realm 000) with a portal to each simulation.
 
-## Current phase: 00, initialisation
+## Current phase: Realm 001, Adrift
 
-A lightweight placeholder homepage that establishes the visual identity. **Do not build the simulations or the interactive gallery, and do not add dependencies for them, until the owner starts that phase.**
+The homepage is still the placeholder of phase 00. **Do not build other realms or the interactive gallery, and do not add dependencies for them, until the owner starts that phase.**
+
+A calm place to be: a true-to-size wooden yacht of your own on an endless sea, to walk on, use and sail. PC and laptop come first; do not cut visual quality or mechanics to suit phones, but weak laptop graphics matter. Six steps, each started only when the owner says so:
+
+1. **Move** the finished boat from Labs unchanged (done 30 December 2026).
+2. **Tidy and speed up:** merge the layers that grew test by test into one program, with graphics levels. It must look the same.
+3. **Make sailing count:** sky and weather belong to places. Today only the wind moves the clouds, not the boat.
+4. **Things to find** at sea.
+5. **The visit:** arrival, introduction, the boat and the journey kept for next time.
+6. **Release:** real laptops, other browsers, then the link on the homepage.
+
+## Adrift
+
+- `adrift/index.html` is its page, at `/adrift/`. It has `noindex` and no link from the homepage until step 6.
+- `adrift/main.ts` puts it together. No React there, and nothing is shared with `src/`.
+- The folders under `adrift/` keep the layout of Labs (`aboard`, `fluid-dynamics`, `sky`, `sound`, `visuals`), so that each file can be compared with its original until step 2. How they work together, and what to test after changing them, is in the `CLAUDE.md` of [Project-Labs](https://github.com/AadityaBhure/Project-Labs).
+- The boat's Blender scripts are still only in Labs, in `aboard/the-boat/blender/`. Never change `boat-*.bin` by hand.
+- Labs and Adrift are separate copies. Experiments happen in Labs; do not change that repository from here.
+- Mute automated browsers on this page.
 
 ## Technology stack
 
 Vite, React, TypeScript (strict), plain CSS, npm, ESLint (flat config), static output. One shader in raw WebGL2. No backend, database, authentication or paid APIs.
 
-Later phases may bring Three.js, WebGPU/WebGL2, custom shaders, Rapier, Web Audio and Blender GLB assets.
+Adrift is plain TypeScript with raw WebGL2 and Web Audio.
 
 TypeScript is held at 6.0 because `typescript-eslint` does not yet support 7.
 
@@ -33,8 +51,20 @@ TypeScript is held at 6.0 because `typescript-eslint` does not yet support 7.
 - `npm run lint` — ESLint
 - `npm run build` — type-check, then build to `dist/`
 - `npm run preview` — serve `dist/`
+- `npm run ship-check` — fresh install, lint and build; run it before every push, with the development server stopped
 
 Run lint and build before committing.
+
+## Deployment (global rule)
+
+Nothing pushed may break the Vercel build or the live site.
+
+- `engines.node` names one major version that Vercel offers, such as `26.x`. Never a range or an exact patch.
+- File names in links and imports match the real case exactly.
+- Static pages only: no servers, no secrets, no file over about 1 MB without asking.
+- `vercel.json` lets browsers keep everything in `/assets/` for good, since its file names change with the contents.
+- A new page needs a line in `input` in `vite.config.ts`.
+- Do not send bursts of requests to the live site.
 
 ## Git workflow
 
@@ -71,7 +101,7 @@ Run lint and build before committing.
 
 ## Roadmap
 
-000 The Gallery · 001 Adrift (ocean) · 002 Above (aviation) · 003 Monsoon (weather) · 004 Perigee (orbit) · 005 Beacon (lighthouse) · 006 Ignition (engine). Plans only; none is built.
+000 The Gallery · 001 Adrift (ocean) · 002 Above (aviation) · 003 Monsoon (weather) · 004 Perigee (orbit) · 005 Beacon (lighthouse) · 006 Ignition (engine). Only Adrift has been started.
 
 ## Assets and licensing
 

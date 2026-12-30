@@ -20,9 +20,13 @@ REALMS explores physics, nature, engineering, procedural generation, computer gr
 - A CSS-only doorway when WebGL2 or GPU acceleration is unavailable.
 - Responsive layout, social metadata, favicon and preview image.
 
+### In the works
+
+**001 Adrift** (`/adrift/`): a wooden yacht of your own on an endless sea, with weather, day and night, fishing, music and a world to set yourself. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and was moved here unchanged. It is not finished, and the homepage does not link to it yet.
+
 ### Planned
 
-None of the following exists yet.
+Of the following, only Adrift has been started.
 
 | Realm | Name        | Experience                                  |
 | ----- | ----------- | ------------------------------------------- |
@@ -38,13 +42,15 @@ None of the following exists yet.
 
 In use: [Vite](https://vite.dev), [React](https://react.dev), TypeScript, plain CSS, raw WebGL2, ESLint, npm.
 
-Under consideration for later phases, and not installed: Three.js, WebGPU, custom shader pipelines, Rapier physics, the Web Audio API and Blender-authored GLB assets.
+Adrift is written in raw WebGL2 and the Web Audio API, without a framework or an engine. Its boat was made in Blender.
+
+Under consideration for later phases, and not installed: Three.js, WebGPU and Rapier physics.
 
 There is no backend, database, authentication or paid API. The site builds to static files.
 
 ## Getting started
 
-Requires Node.js 20.19+, 22.13+ or 24+, and npm.
+Requires Node.js 26 and npm.
 
 ```sh
 git clone https://github.com/AadityaBhure/Project-Realms.git
@@ -62,6 +68,7 @@ The development server prints its address, usually <http://localhost:5173>.
 | `npm run lint`      | Run ESLint                               |
 | `npm run build`     | Type-check and build into `dist/`        |
 | `npm run preview`   | Serve the production build locally       |
+| `npm run ship-check` | Fresh install, lint and build, before every push |
 
 ## Project structure
 
@@ -74,14 +81,15 @@ src/
   App.tsx
   main.tsx
 index.html         metadata
+adrift/            Realm 001: its page, and all of its code and data
 CLAUDE.md          persistent project context
 ```
 
 ## Roadmap
 
-- **Phase 00 (current):** identity, placeholder homepage, repository and deployment setup.
-- **Next:** Realm 000, the gallery, as the navigable homepage.
-- **Later:** Realms 001 to 006, one at a time, each loaded only when visited.
+- **Phase 00 (done):** identity, placeholder homepage, repository and deployment setup.
+- **Now:** Realm 001, Adrift.
+- **Later:** Realm 000, the gallery, as the navigable homepage, and realms 002 to 006, one at a time, each loaded only when visited.
 
 The roadmap has no dates and may change.
 
