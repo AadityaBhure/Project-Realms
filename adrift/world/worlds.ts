@@ -1,6 +1,7 @@
 /* Worlds: a few ready-made ones, and those that a visitor keeps in the browser. Needs no browser to be checked. */
 
 import { WEATHERS } from '../weather/weathers.ts'
+import { SEAS } from '../sky/moments.ts'
 import type { Swell } from '../weather/weather.ts'
 import { FASTEST } from './clock.ts'
 import type { Changes } from './fine.ts'
@@ -11,6 +12,8 @@ export const SWELLS: [Swell | null, string][] = [[null, 'As the weather brings i
 
 export interface World {
   name: string
+  /** Which sea it is, by its short name. Without one it is the first. */
+  sea?: string
   /** One of the moments that the sky knows, or an exact time. */
   at: string | number
   /** Seconds that pass in one of ours. */
@@ -51,7 +54,8 @@ export function readable(found: unknown): World[] {
     && WEATHERS.some(({ name }) => name === w.weather)
     && typeof w.alone === 'boolean' && among(SWELLS, w.swell)
     && typeof w.magic === 'number' && w.magic >= 0 && w.magic <= 1
-    && Array.isArray(w.lamps) && w.lamps.length === 3 && w.lamps.every((l: unknown) => typeof l === 'boolean')).slice(0, MOST).map((w) => ({ ...w, fine: sensible(w.fine) }))
+    && Array.isArray(w.lamps) && w.lamps.length === 3 && w.lamps.every((l: unknown) => typeof l === 'boolean')).slice(0, MOST)
+    .map(({ sea, ...w }) => ({ ...w, ...(SEAS.some(({ slug }) => slug === sea) ? { sea } : {}), fine: sensible(w.fine) }))
 }
 export function kept(): World[] {
   try {
@@ -68,4 +72,34 @@ export function keep(worlds: World[]): boolean {
   } catch {
     return false
   }
+}
+
+// ---------------------------------------------------------------- worlds in a link
+
+const MARK = '#world='
+/** A link to this page that brings a world along. Nothing is stored anywhere: all of it is in the link. */
+export function linkTo(world: World, page: string): string {
+  const { name, sea, at, pace, weather, alone, swell, magic, lamps, fine } = world
+  const short = JSON.stringify({ name, sea, at, pace, weather, alone, swell, magic, lamps, ...(Object.keys(fine ?? {}).length ? { fine } : {}) }, (_key, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))
+  const bytes = Array.from(new TextEncoder().encode(short), (b) => String.fromCharCode(b)).join('')
+  return page + MARK + btoa(bytes).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+/** The world that a link brings along, if there is one and it makes sense. */
+export function worldFrom(hash: string): World | null {
+  if (!hash.startsWith(MARK) || hash.length > 9000) return null
+  try {
+    const bytes = atob(hash.slice(MARK.length).replaceAll('-', '+').replaceAll('_', '/'))
+    const only = JSON.parse(new TextDecoder().decode(Uint8Array.from(bytes, (c) => c.charCodeAt(0)))) as World
+    const [world] = readable([{ ...only, pace: Math.max(0, Number(only.pace)) }])
+    return world ?? null
+  } catch {
+    return null
+  }
+}
+/** Keeps the world of an unfinished journey among someone's own before another one takes its place, if it would be lost. */
+export function rescue(world: World): string | null {
+  const mine = kept()
+  if (mine.length >= MOST || [...READY, ...mine].some((w) => w.name === world.name)) return null
+  const name = 'My last world'
+  return keep([...mine.filter((w) => w.name !== name), { ...world, name }]) ? name : null
 }

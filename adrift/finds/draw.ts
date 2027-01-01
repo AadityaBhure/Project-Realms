@@ -1,5 +1,5 @@
 /*
- * How islands, lighthouses, the other boat, dolphins, bottles and letters look. Everything is placed from the viewer's
+ * How islands, lighthouses, dolphins, bottles and letters look. Everything is placed from the viewer's
  * eye, so that it stands still far out at sea too, and sinks behind the curve of the Earth as the water does.
  */
 
@@ -265,27 +265,12 @@ Look look(vec3 n, out float glows) {
     return Look(vec3(0.085, 0.095, 0.115) * (0.7 + 0.6 * one) * (1.0 - 0.45 * line), 0.45, 0.6, 0.0);
   }
   if (vStuff == ${STUFF.wood}) return Look(vec3(0.27, 0.13, 0.05) * (0.7 + 0.5 * mottled(p * vec3(20.0, 3.0, 5.0))), 0.4, 0.8, 0.0);
-  if (vStuff == ${STUFF.deck}) return Look(vec3(0.36, 0.27, 0.17) * (pixel < 0.04 ? 0.75 + 0.25 * smoothstep(0.02, 0.06, abs(fract(p.x / 0.11) - 0.5)) : 0.95), 0.7, 0.2, 0.0);
-  if (vStuff == ${STUFF.hull}) {
-    vec3 c = vec3(0.012, 0.06, 0.045);
-    float y = vMade.x;
-    c = mix(vec3(0.24, 0.04, 0.025), c, smoothstep(0.03, 0.05, y));
-    c = mix(c, vec3(0.7, 0.66, 0.55), smoothstep(0.03, 0.05, y) * smoothstep(0.13, 0.11, y));
-    return Look(c, 0.25, 1.0, 0.0);
-  }
-  if (vStuff == ${STUFF.sail}) {
-    // Tanned cotton in narrow strips, with light coming through.
-    float seam = pixel < 0.12 ? smoothstep(0.03, 0.0, abs(fract(vMade.x * 9.0) - 0.5) - 0.46) : 0.0;
-    return Look(vec3(0.3, 0.088, 0.034) * (0.85 + 0.3 * worn) * (1.0 - 0.18 * seam), 0.8, 0.1, 0.6);
-  }
   if (vStuff == ${STUFF.bottle}) {
     float inside = smoothstep(0.02, 0.0, abs(p.y + 0.055) - 0.075) * smoothstep(0.55, 0.85, abs(dot(n, normalize(vWay))));
     return Look(mix(vec3(0.02, 0.11, 0.05), vec3(0.5, 0.48, 0.3), 0.75 * inside), 0.12, 1.0, 0.35);
   }
   if (vStuff == ${STUFF.cork}) return Look(vec3(0.43, 0.29, 0.16) * (0.8 + 0.4 * fine), 0.9, 0.0, 0.0);
   if (vStuff == ${STUFF.flag}) return Look(vec3(0.72, 0.05, 0.03), 0.8, 0.0, 0.55);
-  if (vStuff == ${STUFF.coat}) return Look(vec3(0.72, 0.42, 0.03), 0.4, 0.5, 0.0);
-  if (vStuff == ${STUFF.face}) return Look(vec3(0.42, 0.24, 0.16), 0.6, 0.2, 0.0);
   if (vStuff == ${STUFF.skin}) return skinned(vMade.x, vMade.y);
   if (vStuff == ${STUFF.fin}) return Look(vec3(0.035, 0.04, 0.05), 0.24, 1.0, 0.0);
   if (vStuff == ${STUFF.window}) { glows = uBurns.y; return Look(vec3(0.02, 0.025, 0.03), 0.1, 1.0, 0.0); }
@@ -621,6 +606,7 @@ void main() {
     prepare: () => void start(),
     /** The lamp on deck, seen from the eye. */
     set lamp(to: Float32Array<ArrayBuffer>) { lamp = to },
+    get lamp() { return lamp },
     /** Works an island out ahead of time. True when it can be drawn. */
     carve(isle: Isle, most: number) {
       const it = ready(isle)

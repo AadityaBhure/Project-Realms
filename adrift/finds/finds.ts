@@ -1,10 +1,12 @@
 /*
- * Things to find at sea: islands with lighthouses, bottles with letters, dolphins, and a sail that passes. The chart
+ * Things to find at sea: islands with lighthouses, bottles with letters, and dolphins. The chart
  * says what lies where; the rest here lets it be seen, heard, reached and run into.
  */
 
 import type { Bench, Gaze, Moment } from '../bench.ts'
+import { createBoats } from '../boats/boats.ts'
 import type { Vector } from '../boat/shapes.ts'
+import type { Kind } from '../boats/fleet.ts'
 import type { Target } from '../boat/things.ts'
 import type { Hands } from '../hands/hands.ts'
 import type { Use } from '../hands/together.ts'
@@ -21,8 +23,7 @@ import type { Found } from '../visit/journey.ts'
 import type { Isle } from './isle.ts'
 import { groundAt, shoreAt } from './isle.ts'
 import { clear, touching } from './rocks.ts'
-import { createSailor } from './sailor.ts'
-import { bottle, cutter, dolphin, headsails, LAMP, lighthouse, mainsail, MAST } from './shapes.ts'
+import { bottle, dolphin, LAMP, lighthouse } from './shapes.ts'
 import type { Post, Shore } from './shore.ts'
 import { createFindSounds } from './sounds.ts'
 
@@ -34,6 +35,8 @@ export interface Rest {
   splash(at: Vector, hard: number, moves: Vector): void
   /** How far one sees, km. */
   sight(): number
+  /** Degrees north. */
+  latitude(): number
 }
 
 /** How far off islands are drawn, and how far off their names can be told, m. */
@@ -44,6 +47,13 @@ const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-wes
 /** Half the angle of a lighthouse's beam, radians. */
 const NARROW = 0.075
 const WARM: Vector = [1, 0.84, 0.58]
+/** What the water mirrors of other boats: how long, wide and high they stand on it, m, and in which colour. */
+const MIRRORED: Record<Kind, { long: number; beam: number; high: number; colour: Vector }> = {
+  fisher: { long: 7.4, beam: 2.4, high: 2.2, colour: [0.2, 0.22, 0.24] },
+  cutter: { long: 4.4, beam: 1.6, high: 7, colour: [0.42, 0.32, 0.25] },
+  dhow: { long: 5.4, beam: 2.2, high: 6.5, colour: [0.45, 0.4, 0.32] },
+  skiff: { long: 2.2, beam: 0.9, high: 0.6, colour: [0.12, 0.16, 0.17] },
+}
 
 const add = (a: Vector, b: Vector, much = 1): Vector => [a[0] + b[0] * much, a[1] + b[1] * much, a[2] + b[2] * much]
 const cross = (a: Vector, b: Vector): Vector => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -67,7 +77,7 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   const chart = createChart(27, found.begins)
   const drawing = createDrawing(context)
   const dolphins = createDolphins()
-  const sailor = createSailor()
+  const boats = createBoats(context, bench)
   const bottles = createBottles()
   let on = true
   let gaze: Gaze = { eye: [0, 2, 0], ahead: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0] }
@@ -75,7 +85,7 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   const say = (text: string, secs = 5) => (said = { text, left: secs })
   let status: HTMLElement | null = null
 
-  for (const [name, shape] of Object.entries({ lighthouse: lighthouse(), cutter: cutter(), mainsail: mainsail(), headsails: headsails(), bottle: bottle(), dolphin: dolphin() })) drawing.keep(name, shape)
+  for (const [name, shape] of Object.entries({ lighthouse: lighthouse(), bottle: bottle(), dolphin: dolphin() })) drawing.keep(name, shape)
 
   // ---------------------------------------------------------------- islands and lighthouses
 
@@ -177,18 +187,22 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   // ---------------------------------------------------------------- the horn, and who answers
 
   let answers = -1
+  /** The nearest boat that would hear it. */
+  const hears = () => (on ? boats.all.find(({ far, it }) => far < 900 && it.kind !== 'skiff') : undefined)
   const sounds = createFindSounds(() => {
-    const { ship: sail } = sailor
-    if (on && sail && answers < 0 && Math.hypot(sail.x - body.x, sail.z - body.z) < 900) answers = 2.6
+    if (!on) return
+    // Everyone near looks up and waves, and one of them has a horn as well.
+    for (const { it, far } of boats.all) if (far < 400) boats.greet(it)
+    if (hears() && answers < 0) answers = 2.6
   })
   function greets(dt: number) {
     if (answers < 0) return
     answers -= dt
-    const { ship: sail } = sailor
-    if (answers >= 0 || !sail) return
-    sounds.answer(ship.aboard([sail.x, 2, sail.z]))
+    const one = hears()
+    if (answers >= 0 || !one) return
+    sounds.answer(ship.aboard([one.at[0], one.at[1] + 2, one.at[2]]))
     say('They answer', 4)
-    if (!met.has('sail')) rest.note('Sounded the horn to a passing sail, and she answered.')
+    if (!met.has('sail')) rest.note('Sounded the horn to another boat, and she answered.')
     met.add('sail')
   }
 
@@ -235,9 +249,8 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
     // Names are for whoever looks through the telescope.
     if (!scope) return null
     const out = ship.out(way)
-    const { ship: sail } = sailor
     const all = near.filter(({ far }) => far < NAMED).map(({ isle, far }) => ({ label: `${isle.name}${isle.light ? ', a lighthouse' : ''}, ${distance(far)} away`, x: isle.at[0], z: isle.at[1], wide: isle.round, far }))
-    if (sail) all.push({ label: `A gaff cutter, ${distance(Math.hypot(sail.x - body.x, sail.z - body.z))} away`, x: sail.x, z: sail.z, wide: 9, far: Math.hypot(sail.x - body.x, sail.z - body.z) })
+    for (const { it, far, wide, says } of boats.all) all.push({ label: `${says}, ${distance(far)} away`, x: it.x, z: it.z, wide, far })
     const yaw = Math.atan2(out[0], out[2])
     const [found] = all.filter((one) => {
       const off = Math.atan2(one.x - body.x, one.z - body.z) - yaw
@@ -253,7 +266,8 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   let paperReads = 0
 
   /** Before each picture, once the weather is known. */
-  function step({ view, dt, state }: Moment, toSun: Vector) {
+  function step(moment: Moment, toSun: Vector) {
+    const { view, dt, state } = moment
     seconds += dt
     waves = Math.hypot(state.swellHeight, 0.021 * Math.min(state.wind, 25) ** 2)
     sun = toSun
@@ -270,6 +284,7 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
     if (!on) {
       afloat.rock.force.fill(0)
       sounds.surf(null, 0)
+      sounds.engine(null, 0)
       Object.assign(shore, { isle: null, posts: [] })
       shore.lantern(0, 0, 0, 0)
       return
@@ -350,42 +365,35 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
 
     const posts: Post[] = []
     if (close?.light) posts.push({ at: close.at, wide: 2.4, high: close.high + 22, colour: [0.62, 0.5, 0.46] })
-    sailor.step(dt, { x: body.x, z: body.z, heading: body.heading, wind: [wx, wz], shallow })
-    const { ship: sail } = sailor
-    if (sail) {
-      const { x, z, heading, leans, boom } = sail
-      const at = (ahead: number, right: number) => bench.water(x - Math.sin(heading) * ahead + Math.cos(heading) * right, z - Math.cos(heading) * ahead - Math.sin(heading) * right)
-      const [bow, stern, port, starboard] = [at(3.4, 0), at(-3.4, 0), at(0, -1.2), at(0, 1.2)]
-      const axes = axesOf(heading, leans + 0.6 * Math.atan2(starboard - port, 2.4), 0.8 * Math.atan2(bow - stern, 6.8))
-      const middle: Vector = [x, (bow + stern + port + starboard) / 4, z]
-      const place = (v: Vector) => add(add(add(middle, axes[0], v[0]), axes[1], v[1]), axes[2], v[2])
-      const swings = Math.sign(boom || 1)
-      const [cb, sb] = [Math.cos(boom), Math.sin(boom)]
-      const windows: [number, number] = [0, 0.8 * dark]
-      solids.push(
-        { shape: 'cutter', at: middle, axes, lit: windows },
-        // Swung out to one side, with its belly to leeward.
-        { shape: 'mainsail', at: place([0, MAST.boom, MAST.z + 0.1]), axes: [add(axes[0].map((v) => v * -swings * cb) as Vector, axes[2], -swings * sb), axes[1], add(axes[2].map((v) => v * cb) as Vector, axes[0], -sb)] },
-        { shape: 'headsails', at: middle, axes: [axes[0].map((v) => v * -swings) as Vector, axes[1], axes[2]] },
-      )
-      posts.push({ at: [x, z], wide: 1.9, high: 9, colour: [0.4, 0.13, 0.05] })
-      if (dark > 0.05) {
-        const [ex, ez] = [view.eye[0] - x, view.eye[2] - z]
-        const [ahead, right] = [-Math.sin(heading) * ex - Math.cos(heading) * ez, Math.cos(heading) * ex - Math.sin(heading) * ez]
-        // Red to port, green to starboard, white astern: that is how others know where she goes.
-        const [colour, spot]: [Vector, Vector] = ahead < -0.4 * Math.abs(right) ? [[1, 0.9, 0.75], [0, 1.4, 5.2]] : right > 0 ? [[0.1, 1, 0.35], [1.4, 1.5, -1]] : [[1, 0.12, 0.05], [-1.4, 1.5, -1]]
-        glows.push({ at: place(spot), colour, strong: 1.8 * dark, size: 0.35, least: 4 })
-      }
+    const isles = near.filter(({ far }) => far < 2500).map(({ isle }) => ({ x: isle.at[0], z: isle.at[1], round: isle.round }))
+    boats.step(moment, { latitude: rest.latitude(), dark, waves, shallow, isles })
+    for (const { at, colour, strong, size } of dark > 0.05 ? boats.lamps(view.eye) : []) glows.push({ at, colour, strong: strong * 1.6 * dark, size, least: 3.5 })
+    const others = boats.all
+    // The water mirrors whatever is nearest.
+    for (const { it, at, far } of others) {
+      if (far > 1500 || posts.length > 1) break
+      const { long, beam, high, colour } = MIRRORED[it.kind]
+      const seen = Math.atan2(at[0] - view.eye[0], at[2] - view.eye[2]) - it.heading
+      posts.push({ at: [at[0], at[2]], wide: long * Math.abs(Math.sin(seen)) + beam * Math.abs(Math.cos(seen)), high, colour })
     }
+    shore.posts = posts
+    const works = others.find(({ it }) => it.kind === 'fisher')
+    sounds.engine(works ? ship.aboard([works.at[0], works.at[1] + 1, works.at[2]]) : null, works?.it.doing === 'steams' ? 1 : 0.6)
+    const [close_] = others
+    if (close_ && close_.far < 260 && !met.has(close_.it.kind)) {
+      met.add(close_.it.kind)
+      rest.note(`Close by: ${close_.says.replace(/^A/, 'a')}.`)
+    }
+    // Without a lighthouse near, a lamp on another boat lies on the water.
+    if (!nearest && works && works.it.doing === 'hauls' && works.far < 900) shore.lantern(works.at[0], works.at[1] + 3.3, works.at[2], 0.05 * dark)
     shore.posts = posts
   }
 
   function tell() {
     if (!status) return
-    const { ship: sail } = sailor
     const [one] = near
     const parts = [one ? `${one.isle.name}${one.isle.light ? ' (lighthouse)' : ''}: ${whereabouts(...one.isle.at)}.` : 'Nothing but water for 13 km around.']
-    if (sail) parts.push(`A sail: ${whereabouts(sail.x, sail.z)}.`)
+    for (const { it, says } of boats.all.slice(0, 2)) parts.push(`${says}: ${whereabouts(it.x, it.z)}.`)
     const text = on ? parts.join(' ') : ''
     if (status.textContent !== text) status.textContent = text
   }
@@ -413,7 +421,14 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
     },
     /** The nearest place to swim that is free of rocks. */
     clear: (x: number, z: number) => clear(on ? near[0]?.isle ?? null : null, x, z),
-    prepare: drawing.prepare,
+    prepare() {
+      drawing.prepare()
+      boats.prepare()
+    },
+    /** Shadows on the nearest boat, from the brighter of sun and moon. */
+    castShadow(from: Vector) {
+      if (on) boats.castShadow(from)
+    },
     /**
      * Makes the nearest island, once all shaders are there: in Firefox whatever is large has to wait for them, with the
      * page standing still.
@@ -433,11 +448,14 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
         drawing.isle(view, isle, sun, isle.light ? 0.02 * dark : 0, wash)
       }
       drawing.solid(view, solids, seconds)
+      boats.lamp = drawing.lamp
+      boats.solid(view)
     },
     /** What is seen through the water or through itself, after the water and the sky. */
     air(view: View) {
       if (!on) return
       drawing.solid(view, swimming, seconds)
+      boats.air(view)
       drawing.spray(view, sprays)
       drawing.lights(view, glows, beams)
     },
@@ -490,7 +508,7 @@ export function createFinds(context: Context, shore: Shore, bench: Bench, hands:
   if (import.meta.env.DEV) {
     Object.assign(window, {
       __finds: {
-        chart, dolphins, sailor, bottles, take, drawing, spots, usual, groundAt, sounds, shore,
+        chart, dolphins, boats, bottles, take, drawing, spots, usual, groundAt, sounds, shore,
         get near() { return near }, get glows() { return glows }, get dark() { return dark }, get said() { return said }, get reading() { return reading },
         at: (to: number) => (seconds = to), now: () => seconds, get solids() { return solids }, get swimming() { return swimming }, get sprays() { return sprays },
       },

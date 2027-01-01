@@ -13,7 +13,7 @@ REALMS explores physics, nature, engineering, procedural generation, computer gr
 
 ### Implemented
 
-- **001 Adrift** (<https://realms.vogelkop27.com/adrift/>): a wooden yacht of your own on an endless sea, with weather that lies in places you can sail to or away from, day and night, fishing, music, lighthouses and other things to find, and a world to set yourself. The boat waits where you left her: the journey is kept in your browser and sent nowhere. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and is now one program of its own, with graphics from Low to Ultra. It is made for computers; phones get a lighter version.
+- **001 Adrift** (<https://realms.vogelkop27.com/adrift/>): a wooden yacht of your own on an endless sea, with weather that lies in places you can sail to or away from, day and night, fishing, music, lighthouses and other things to find, and a world to set yourself. Fishing boats, sailing boats and rowing boats go about their work around you, with people aboard. A telescope on deck shows the real night sky, with 61,320 measured stars. You can choose one of five seas, ask for a giant wave, and send your world to someone else as a link. The boat waits where you left her: the journey is kept in your browser and sent nowhere. It began as a set of experiments in [Labs](https://github.com/AadityaBhure/Project-Labs) and is now one program of its own, with graphics from Low to Ultra. It is made for computers; phones get a lighter version.
 - A full-viewport homepage: a doorway in a dark exhibition hall that opens onto Adrift.
 - The hall is drawn by one dependency-free WebGL2 fragment shader, with floor light and a reflection derived from the doorway's geometry.
 - Slow atmospheric drift, a breathing doorway light, subtle cursor parallax and film grain.
@@ -82,10 +82,12 @@ adrift/            Realm 001, Adrift
   main.ts          puts everything together and makes each picture
   boat/            the yacht: her model, how she moves and what can be used on her
   sea/  sky/       waves, foam and wake; sun, moon, stars and clouds
+  stars/           the measured night sky, and the telescope to look at it with
   weather/  magic/ rain, fog, lightning and gulls; nights with northern lights
   hands/           what someone on board can pick up and do
   music/  fishing/  pastimes/  overboard/
-  finds/           islands, lighthouses, dolphins, another boat and letters in bottles
+  finds/           islands, lighthouses, dolphins and letters in bottles
+  boats/           other boats and their crews, with the Blender scripts that make them
   sound/           engines, water and everything that is struck, all made as it plays
   picture/         from light to screen, and the graphics levels
   visit/           how someone arrives, a short introduction, and the journey kept for next time

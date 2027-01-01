@@ -1,11 +1,11 @@
-/* A lighthouse, a sailing boat, a bottle and a dolphin, made from numbers. Needs no browser. */
+/* A lighthouse, a bottle and a dolphin, made from numbers. Needs no browser. */
 
 import type { Vector } from '../boat/shapes.ts'
 import type { Shape } from '../fishing/shapes.ts'
 import { builder, NUMBERS } from '../fishing/shapes.ts'
 
 /** What things are made of. `draw.ts` knows how each of them looks. */
-export const STUFF = { white: 0, red: 1, iron: 2, pane: 3, lens: 4, slate: 5, stone: 6, wood: 7, hull: 8, sail: 9, bottle: 10, cork: 11, flag: 12, skin: 13, fin: 14, coat: 15, face: 16, window: 17, deck: 18 }
+export const STUFF = { white: 0, red: 1, iron: 2, pane: 3, lens: 4, slate: 5, stone: 6, wood: 7, bottle: 8, cork: 9, flag: 10, skin: 11, fin: 12, window: 13 }
 /** Added to what is as thin as a rope, so that it never gets thinner than a pixel. Its place on the picture then says how thin it is. */
 export const THIN = 100
 
@@ -92,81 +92,6 @@ export function lighthouse(): Shape {
       b.box([x - 0.42, 1.05, z - 0.05], [x + 0.42, 2.05, z + 0.05], lit)
     }
   }
-  return b.done()
-}
-
-/** Half the width of the cutter at a station, -1 at the stern to 1 at the bow, and how high her deck is there. */
-const beam = (s: number) => 1.5 * (s > -0.1 ? Math.max(0, 1 - ((s + 0.1) / 1.1) ** 2.4) : 1 - 0.42 * ((-0.1 - s) / 0.9) ** 2)
-const sheer = (s: number) => 0.95 + 0.5 * Math.max(0, s) ** 2 + 0.18 * Math.min(0, s) ** 2
-const LONG = 10.4
-/** Where her mast stands, and how high the boom is. */
-export const MAST = { z: -1, boom: 2.05 }
-
-/** The cutter without what swings: her bow points to -z and the water is at 0. */
-export function cutter(): Shape {
-  const b = start()
-  const { hull, deck, white, wood, iron, window: lit, coat, face } = STUFF
-  b.sheet(14, 26, hull, (u, v) => {
-    const s = 2 * v - 1
-    const angle = (u - 0.5) * Math.PI
-    const [w, top] = [beam(s) + 0.02, sheer(s)]
-    const deep = 0.95 * (1 - 0.6 * Math.max(0, s) ** 3) * (1 - 0.35 * Math.max(0, -s) ** 3)
-    const round = Math.sign(angle) * Math.abs(Math.sin(angle)) ** 0.62
-    const y = top - (top + deep) * Math.cos(angle) ** 1.35
-    // The stem and the stern lean out over the water.
-    const reach = s > 0 ? 0.07 * (y + deep) * s ** 6 : 0.1 * (y + deep) * s ** 6
-    return { at: [w * round, y, (-s * LONG) / 2 - Math.sign(s) * reach], out: [Math.sin(angle), -Math.cos(angle) * 0.6 + 0.1, -0.5 * Math.max(0, s) ** 2], made: [y, s] }
-  })
-  b.sheet(6, 26, deck, (u, v) => {
-    const s = 2 * v - 1
-    return { at: [(2 * u - 1) * beam(s), sheer(s) - 0.1, (-s * LONG) / 2], out: UP }
-  })
-  // The flat end of her stern.
-  b.sheet(6, 4, hull, (u, v) => ({ at: [(2 * u - 1) * beam(-1), -0.4 + v * (sheer(-1) + 0.4), LONG / 2 + 0.1 * (0.2 + v * 1.4)], out: [0, 0, 1], made: [-0.4 + v * 1.4, -1] }))
-  for (const side of [-1, 1]) b.rope(Array.from({ length: 21 }, (_, i): Vector => {
-    const s = i / 10 - 1
-    return [side * (beam(s) + 0.02), sheer(s) + 0.03, (-s * LONG) / 2]
-  }), 0.045, wood)
-  b.box([-0.8, 0.8, -0.2], [0.8, 1.62, 2.1], white)
-  b.box([-0.88, 1.6, -0.3], [0.88, 1.68, 2.2], wood)
-  for (const side of [-1, 1]) for (const z of [0.3, 1.0, 1.65]) b.box([side * 0.8 - 0.015, 1.18, z - 0.2], [side * 0.8 + 0.015, 1.46, z + 0.2], lit)
-  // Mast, bowsprit and what holds them up.
-  b.rope([[0, 0.8, MAST.z], [0, 6, MAST.z], [0, 10.6, MAST.z]], 0.085, wood, 8)
-  b.rope([[0, 1.35, -4.4], [0, 1.75, -7.3]], 0.07, wood, 8)
-  for (const side of [-1, 1]) for (const z of [-0.6, -0.1]) b.rope([[side * 1.42, 1.05, z], [0, 8.2, MAST.z]], 0.012, iron, 4)
-  b.rope([[0, 1.75, -7.3], [0, 9.6, MAST.z]], 0.012, iron, 4)
-  b.rope([[0, 0.4, -5.2], [0, 1.7, -7.2]], 0.012, iron, 4)
-  // Whoever steers, in a yellow coat, one hand on the tiller.
-  b.lathe([0.35, 0.95, 3.7], UP, [[0, 0.22], [0.35, 0.25], [0.62, 0.21], [0.78, 0.08]], coat, 12)
-  b.lathe([0.35, 1.72, 3.7], UP, [[0, 0.05], [0.05, 0.1], [0.14, 0.115], [0.2, 0.1]], face, 12)
-  b.lathe([0.35, 1.86, 3.7], UP, [[0, 0.19], [0.02, 0.18], [0.03, 0.12], [0.12, 0.1], [0.15, 0]], coat, 12)
-  b.rope([[0.2, 1.55, 3.7], [0.05, 1.3, 3.95], [0, 1.2, 4.15]], 0.055, coat, 6)
-  b.rope([[0, 1.2, 4.0], [0, 1.1, 5]], 0.03, wood, 5)
-  return b.done()
-}
-/** Cloth between four corners, bellied to starboard by so many metres. */
-function cloth(b: ReturnType<typeof start>, [tack, clew, peak, throat]: Vector[], belly: number) {
-  const mix = (p: Vector, q: Vector, t: number) => p.map((v, i) => v + (q[i] - v) * t) as Vector
-  b.sheet(10, 14, STUFF.sail, (u, v) => {
-    const at = mix(mix(tack, clew, u), mix(throat, peak, u), v)
-    const [s, r] = [Math.sin(Math.PI * u ** 0.75), Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * v))]
-    at[0] += belly * s * r
-    return { at, out: [1, 0.12, -1.9 * belly * Math.cos(Math.PI * u) * r * 0.4], made: [u, v] }
-  })
-}
-/** Her mainsail with boom and gaff, around the mast at 0. The boom points to +z. */
-export function mainsail(): Shape {
-  const b = start()
-  b.rope([[0, 0, 0.1], [0, 0.1, 5.7]], 0.06, STUFF.wood, 6)
-  b.rope([[0, 5.3, 0.1], [0, 8.1, 3.9]], 0.05, STUFF.wood, 6)
-  cloth(b, [[0, 0.12, 0.14], [0, 0.24, 5.5], [0, 7.95, 3.75], [0, 5.2, 0.14]], 0.42)
-  return b.done()
-}
-/** Her two sails in front of the mast, in her own places. */
-export function headsails(): Shape {
-  const b = start()
-  cloth(b, [[0, 1.95, -7.1], [0.45, 1.75, -1.6], [0.02, 8.3, -1.62], [0, 8.4, -1.66]], 0.4)
-  cloth(b, [[0, 1.5, -4.75], [0.4, 1.7, -0.6], [0.02, 6.1, -1.5], [0, 6.2, -1.54]], 0.28)
   return b.done()
 }
 

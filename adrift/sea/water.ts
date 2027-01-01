@@ -31,6 +31,8 @@ export interface Look {
   sharp: number
   /** Foam compared with the amount measured at sea. */
   foam: number
+  /** The water's own colour, beside the usual. */
+  water: readonly number[]
   /** Resting place of the water below the viewer, if it differs from the viewer's own. */
   middle?: [number, number]
 }
@@ -126,6 +128,7 @@ uniform sampler2D uFoamed;
 uniform sampler2D uLimits;
 uniform sampler2D uRoll;
 uniform vec4 uRollAt;      // corner, size, 1 if crests can break
+uniform vec3 uWater;       // its own colour, beside the usual
 uniform vec3 uStreaks;     // wind direction, how far foam is drawn into lines
 out vec4 colour;
 ${light.glsl}
@@ -250,6 +253,8 @@ void main() {
   if (shore < 60.0) body += vec3(0.022, 0.066, 0.056) * exp(-max(shore, 0.0) / 8.0) * (SUNSHINE * shone * 0.75 * max(SUN.y, 0.0) * mix(0.5, 1.0, sunny) + SKYLIGHT * 0.4);
 #endif
 
+  body *= uWater;
+
   // Water full of bubbles sends more light back, paler and greener.
   if (churn > 0.02) body += vec3(0.045, 0.125, 0.115) * smoothstep(0.02, 0.8, churn) * (SUNSHINE * shone * 0.7 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + SKYLIGHT * 0.45);
   vec3 lamps = vec3(0.0), shines = vec3(0.0);
@@ -350,6 +355,7 @@ void main() {
 }`
 
 const skyFragment = (light: Light) => /* glsl */ `
+#define DOME
 uniform vec2 uSpan;
 uniform vec2 uTurn;
 uniform vec2 uSize;
@@ -528,6 +534,7 @@ export function createWater(context: Context, start: Quality['mesh']) {
       gl.uniform4f(p.at('uField'), field?.x ?? 0, field?.z ?? 0, field?.size ?? 1, field ? 1 : 0)
       gl.uniform1i(p.at('uFoamed'), 6)
       gl.uniform1i(p.at('uLimits'), 7)
+      gl.uniform3f(p.at('uWater'), look.water[0], look.water[1], look.water[2])
       gl.uniform3f(p.at('uStreaks'), Math.cos(look.windAngle), Math.sin(look.windAngle), Math.min(1, Math.max(0, (wind - 8) / 8)))
       if (field) {
         bindTexture(gl, 6, field.texture)

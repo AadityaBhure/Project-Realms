@@ -176,7 +176,7 @@ ${BODIES}`,
         bindTexture(gl, 9, whole)
         gl.uniform1i(p.at('uWholeSky'), 9)
         bindLamp(context, p, now.falling)
-        bindBodies(gl, p, now.bodies)
+        bindBodies(context, p, now.bodies)
       },
     },
     update(heavens, night, pixel) {
@@ -191,7 +191,11 @@ ${BODIES}`,
           lamp: scaled(m.sunUp ? m.bySun : m.byMoon, m.raise / 5.97),
           sky: scaled(m.sky, m.raise / Math.PI),
         },
-        bodies: { heavens, ...faces(m, heavens), milky: m.raise * 1.2e-8, blind: colourBlind(m.lux), pixel },
+        bodies: {
+          heavens, ...faces(m, heavens),
+          // A telescope spreads the glow of the Milky Way thin, while its stars stay bright.
+          milky: (m.raise * 4.75e-8) / (1 + 0.0001 / pixel), deep: Math.min(1, Math.max(0, -Math.log10(Math.max(m.lux, 1e-4)) - 1) / 1.5), blind: colourBlind(m.lux), pixel,
+        },
       }
       // The sky changes slowly, so paint it again only when something has moved by a hundredth of a degree.
       const key = [...heavens.sun, ...heavens.moon, Math.log(m.raise)].map((v) => v.toFixed(4)).join()

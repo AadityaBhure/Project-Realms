@@ -49,7 +49,7 @@ export const FINE: { name: string; about?: string; items: Fine[] }[] = [
   {
     name: 'Place and stars',
     items: [
-      { key: 'own.latitude', label: 'Latitude', min: -85, max: 85, step: 1, usual: 18, show: (v) => (Math.abs(v) < 0.5 ? 'equator' : `${Math.abs(Math.round(v))}° ${v > 0 ? 'north' : 'south'}`) },
+      { key: 'own.latitude', label: 'Latitude', min: -85, max: 85, step: 1, show: (v) => (Math.abs(v) < 0.5 ? 'equator' : `${Math.abs(Math.round(v))}° ${v > 0 ? 'north' : 'south'}`) },
       share('own.stars', 'Stars and Milky Way', 8),
     ],
   },

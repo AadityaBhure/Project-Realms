@@ -17,6 +17,7 @@ npm-debug.log*
 *.pem
 
 # Tooling caches
+__pycache__/
 .eslintcache
 .npm/
 .cache/

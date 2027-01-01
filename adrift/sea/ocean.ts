@@ -10,6 +10,7 @@ import type { SeaState } from './spectrum.ts'
 import { bands, DEEP, moments } from './spectrum.ts'
 import type { Surface } from './surface.ts'
 import { createCpuSea } from './cpu-sea.ts'
+import type { Gathering } from './waves.ts'
 import { createWaves, mixAt } from './waves.ts'
 
 const move = (count: number) => /* glsl */ `
@@ -168,6 +169,8 @@ export function createOcean(context: Context, state: SeaState, { resolution: N }
   let shown = -1
   let [seaWas, sea] = [{ slope: 0, height: 0 }, { slope: 0, height: 0 }]
   let now = 0
+  let current = state
+  let giant: Gathering | null = null
   function upload() {
     if (!starts.length) starts = [0, 1].map(() => createTexture(gl, N * count, N, gl.RGBA32F))
     ;[waves.from, waves.to].forEach((arrays, which) => {
@@ -215,7 +218,15 @@ export function createOcean(context: Context, state: SeaState, { resolution: N }
       const f = mixAt(waves, now)
       return seaWas.height * (1 - f) + sea.height * f
     },
-    setState: (next, seconds) => waves.change(next, now, seconds),
+    setState(next, seconds) {
+      current = next
+      waves.change(next, now, seconds, giant)
+    },
+    send(wave) {
+      giant = wave
+      waves.hurry(now, 1)
+      waves.change(current, now, 3, giant)
+    },
     hurry: (seconds) => waves.hurry(now, seconds),
     soften(to) {
       if (soft === to || !anisotropy) return
@@ -229,6 +240,10 @@ export function createOcean(context: Context, state: SeaState, { resolution: N }
     rest: (x, z, t) => cpu.rest(x, z, t),
     step(t, dt) {
       now = t
+      if (giant && t > giant.t + 30) {
+        giant = null
+        waves.change(current, now, 6)
+      }
       waves.tidy(t)
       if (shown !== waves.version) upload()
       cpu.prepare(t)

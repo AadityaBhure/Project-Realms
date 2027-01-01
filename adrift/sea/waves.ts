@@ -6,6 +6,16 @@
 import type { Band, SeaState, Spectrum } from './spectrum.ts'
 import { createSpectrum, initialAmplitudes } from './spectrum.ts'
 
+/** One giant wave that gathers out of the sea at one place and time. */
+export interface Gathering {
+  x: number
+  z: number
+  t: number
+  /** Height of its crest above the level sea, m, and the way it travels, radians from +x to +z. */
+  height: number
+  angle: number
+}
+
 export interface Waves {
   bands: Band[]
   resolution: number
@@ -23,7 +33,7 @@ export interface Waves {
   /** Raised whenever the arrays change. */
   version: number
   /** Blends to a new sea. While one blend runs, only the newest request waits its turn. */
-  change(state: SeaState, now: number, seconds: number): void
+  change(state: SeaState, now: number, seconds: number, gathering?: Gathering | null): void
   /** Finishes the present blend within this many seconds, going on from where it is. */
   hurry(now: number, seconds: number): void
   /** Call once a frame: starts a waiting change, and moves the time origin forward now and then. */
@@ -35,6 +45,8 @@ export const mixAt = (w: Pick<Waves, 'start' | 'length'>, t: number) => {
   return f * f * (3 - 2 * f)
 }
 
+/** How steep a giant wave is: the height of its crest over its length, times 2 pi. */
+const STEEP = 0.3
 /** Changes begin this much later, after the moments the processor has already worked out. */
 const LEAD = 0.26
 
@@ -75,13 +87,51 @@ export function createWaves(state: SeaState, bands: Band[], N: number): Waves {
     })
   }
 
-  let waiting: [SeaState, number] | null = null
+  /**
+   * The most likely shape of a very high wave ("NewWave", Tromans and others, 1991): every wave of a sea, each in
+   * proportion to its energy, all cresting together once. The sea it is taken from is a storm's, whose waves are long
+   * enough to carry such a crest: one that rises out of a light breeze's own waves would only break.
+   */
+  function gather(arrays: Float32Array[], state: SeaState, g: Gathering, base: number) {
+    const usual = STEEP / g.height
+    const storm = createSpectrum({ ...state, wind: (0.855 * state.gravity) / Math.sqrt(state.gravity * usual), windAngle: g.angle, fetch: 2e6, align: 5, swellHeight: 0, crossHeight: 0 })
+    const parts: { b: number; i: number; size: number; back: number; k: [number, number] }[] = []
+    let total = 0
+    bands.forEach((band, b) => {
+      if (band.to < 0.02 || band.size < 60) return
+      const dk = (2 * Math.PI) / band.size
+      for (let i = 0; i < N * N; i++) {
+        const kx = signed(i % N, N) * dk
+        const kz = signed(Math.floor(i / N), N) * dk
+        const k = Math.hypot(kx, kz)
+        if (k < band.from || k >= band.to || k === 0) continue
+        // Short waves break long before such a crest forms, so only the main waves take part.
+        const main = 1 / (1 + (k / (2.6 * usual)) ** 6)
+        const size = storm.density(kx, kz) * dk * dk * main
+        const back = storm.density(-kx, -kz) * dk * dk * main
+        total += size
+        if (size + back > 1e-12) parts.push({ b, i, size, back, k: [kx, kz] })
+      }
+    })
+    for (const p of parts) {
+      const a = arrays[p.b]
+      const time = omegas[p.b][p.i] * (g.t - base)
+      const place = p.k[0] * g.x + p.k[1] * g.z
+      const scale = g.height / total / 2
+      a[p.i * 4] += p.size * scale * Math.cos(time - place)
+      a[p.i * 4 + 1] += p.size * scale * Math.sin(time - place)
+      a[p.i * 4 + 2] += p.back * scale * Math.cos(time + place)
+      a[p.i * 4 + 3] -= p.back * scale * Math.sin(time + place)
+    }
+  }
+
+  let waiting: [SeaState, number, Gathering | null] | null = null
 
   const waves: Waves = {
     bands, resolution: N, spectrum, previous: spectrum, from: first, to: first, start: 0, length: 0, base: 0, version: 0,
-    change(next, now, seconds) {
+    change(next, now, seconds, gathering = null) {
       if (mixAt(waves, now) < 1) {
-        waiting = [next, seconds]
+        waiting = [next, seconds, gathering]
         return
       }
       waiting = null
@@ -99,6 +149,7 @@ export function createWaves(state: SeaState, bands: Band[], N: number): Waves {
       }
       const to = bands.map((band, i) => initialAmplitudes(waves.spectrum, band, i, N))
       turn(to, (b, i) => phases[b][i])
+      if (gathering) gather(to, next, gathering, waves.base)
       Object.assign(waves, { from, to, start: now + LEAD, length: seconds, version: waves.version + 1 })
     },
     hurry(now, seconds) {
@@ -109,7 +160,7 @@ export function createWaves(state: SeaState, bands: Band[], N: number): Waves {
     },
     tidy(now) {
       if (mixAt(waves, now) < 1) return
-      if (waiting) return waves.change(waiting[0], now, waiting[1])
+      if (waiting) return waves.change(waiting[0], now, waiting[1], waiting[2])
       if (now - waves.base < 600) return
       const passed = now - waves.base
       const by = (b: number, i: number) => -((omegas[b][i] * passed) % (2 * Math.PI))

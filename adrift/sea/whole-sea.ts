@@ -14,6 +14,8 @@ import { createWater, foamCover } from './water.ts'
 export interface Extras {
   /** Ripples around something moving. */
   patch: Patch | null
+  /** The colour of this sea, beside the usual. */
+  water: readonly number[]
   /** Solid things, drawn first. */
   before(): void
   /** See-through things, drawn after the sky. */
@@ -65,8 +67,8 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
       breakers?.dispose()
       foam = breakers = null
     },
-    draw(surface: Surface, state: Settings, view: View, t: number, dt: number, { patch, before, after }: Extras): void {
-      const look = { wind: state.wind, windAngle: state.windAngle, sharp: state.sharp, foam: state.foam, middle: middle(surface, view, t) }
+    draw(surface: Surface, state: Settings, view: View, t: number, dt: number, { patch, water: colour, before, after }: Extras): void {
+      const look = { wind: state.wind, windAngle: state.windAngle, sharp: state.sharp, foam: state.foam, water: colour, middle: middle(surface, view, t) }
       const blows: [number, number] = [Math.cos(state.windAngle) * state.wind, Math.sin(state.windAngle) * state.wind]
       const here: [number, number] = [view.eye[0], view.eye[2]]
       let field: FoamField | null = null

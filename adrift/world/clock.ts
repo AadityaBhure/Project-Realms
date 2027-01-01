@@ -19,6 +19,11 @@ export function createClock(pace: number) {
     goTo(to: number, quick = false) {
       asked = { to, quick }
     },
+    /** The hour stays, but it is another moment there: someone went round the Earth. */
+    shift(by: number) {
+      if (way) way = { ...way, from: way.from + by, to: way.to + by }
+      if (asked) asked.to += by
+    },
     get travels() {
       return !!way || !!asked
     },

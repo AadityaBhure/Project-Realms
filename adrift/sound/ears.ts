@@ -367,14 +367,17 @@ export function createEars(band: Band, more: More[]): Ears {
   // ---------------------------------------------------------------- the horn
 
   let horn: (() => void) | null = null
+  let blown = false
   function blow(on: boolean) {
+    // Others hear it even while it is muted here.
+    if (on && !blown) for (const one of more) one.horn?.()
+    blown = on
     if (!alive() || !on) {
       horn?.()
       horn = null
       return
     }
     if (horn) return
-    for (const one of more) one.horn?.()
     const c = context!
     const v = place(HORN, 'out', 'things', loud.horn, 2.2)
     v.level = 1
@@ -624,7 +627,7 @@ export function createEars(band: Band, more: More[]): Ears {
       settle()
     },
     level: heard(mine.level), strike: heard(mine.strike), click: heard(mine.click), splash: heard(mine.splash), pour: heard(mine.pour), sip: heard(mine.sip), lights: heard(mine.lights),
-    wipe: heard(mine.wipe), thud: heard(mine.thud), clink: heard(mine.clink), horn: heard(mine.horn), blow,
+    wipe: heard(mine.wipe), thud: heard(mine.thud), clink: heard(mine.clink), horn: mine.horn, blow,
     crank: (from, until) => void cranks.push([from, until]),
     hear,
     mix(to) {

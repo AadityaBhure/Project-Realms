@@ -3,6 +3,7 @@
 import type { Light } from './light.ts'
 import type { Hollow } from '../sea/water.ts'
 import type { Shore } from '../finds/shore.ts'
+import type { Maps } from '../sky/maps.ts'
 
 export type Gl = WebGL2RenderingContext
 
@@ -19,6 +20,8 @@ export interface Context {
   hollow?: Hollow
   /** The nearest island, for the water around it. Set it before the sea is built. */
   shore?: Shore
+  /** Pictures of the night sky. Set them before the sky is built. */
+  maps?: Maps
   /** Where the picture is drawn, if not straight onto the page. */
   frame?: WebGLFramebuffer
 }

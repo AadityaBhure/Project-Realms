@@ -56,7 +56,7 @@ vec4 mirroredShore(vec3 from, vec3 way, float sigma) {
     vec2 off = uPosts[i].xy - from.xz;
     float ahead = dot(off, along);
     if (ahead < 1.0) continue;
-    float aside = length(off - along * ahead), blur = 0.2 + 0.5 * sigma * ahead, y = from.y + climbs * ahead;
+    float aside = length(off - along * ahead), blur = 0.2 + 0.5 * sigma * ahead + 0.5 * max(0.0, uPosts[i].z - 2.4), y = from.y + climbs * ahead;
     float hides = (1.0 - smoothstep(uPosts[i].z - blur, uPosts[i].z + blur, aside)) * min(1.0, uPosts[i].z / blur) * (1.0 - smoothstep(uPosts[i].w - 2.0 * blur, uPosts[i].w + 2.0 * blur, y));
     vec3 face = vec3(-along.x, 0.0, -along.y);
     got = mix(got, vec4(uPaints[i] * (SKYLIGHT * vec3(0.36, 0.43, 0.5) + SUNLIGHT * 1.2 * max(0.15 * SUN.y, dot(face, SUN))), 1.0), hides * 0.9);

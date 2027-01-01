@@ -1,14 +1,11 @@
-/* What both skies share: how eyes adjust, the discs of the sun and moon, the Milky Way and the stars. */
+/* How eyes adjust to the dark, the discs of the sun and the moon, and the Milky Way. */
 
-import type { Context, Gl, Program } from '../picture/gl.ts'
-import { createProgram } from '../picture/gl.ts'
-import type { Light } from '../picture/light.ts'
-import type { View } from '../sea/water.ts'
+import type { Context, Program } from '../picture/gl.ts'
+import { bindTexture } from '../picture/gl.ts'
 import type { Colour } from './air.ts'
 import { SUN_LUX } from './air.ts'
 import type { Heavens, Vector } from './heavens.ts'
 import { dot, lift } from './heavens.ts'
-import catalogue from './stars.bin?url'
 
 /** Light on the sea on a clear night without a moon, from stars and the faint glow of the air itself. */
 export const STARLIGHT_LUX = 0.0015
@@ -46,29 +43,22 @@ export interface Bodies {
   /** Colour of the sun's disc and of the moon's face where it is lit, as shown. */
   sunDisc: Colour
   moonFace: Colour
-  /** Strength of the Milky Way as shown. */
+  /** Strength of the Milky Way as shown, and how dark the night is, 0 to 1. */
   milky: number
+  deep: number
   blind: number
   /** Height of one pixel, radians. */
   pixel: number
 }
 
-const list = (v: ArrayLike<number>) => `vec3(${Array.from(v, (n) => n.toFixed(5)).join(', ')})`
 const fromSphere = (across: number, up: number): Vector => {
   const [a, u] = [(across * Math.PI) / 180, (up * Math.PI) / 180]
   return [Math.cos(u) * Math.cos(a), Math.cos(u) * Math.sin(a), Math.sin(u)]
 }
-const POLE = fromSphere(192.859, 27.128)
-const CENTRE = fromSphere(266.405, -28.936)
-
-/** The moon's dark plains: longitude, latitude and radius in degrees, and how dark. */
-const PLAINS = [
-  [-16, 33, 19, 1], [17, 28, 11, 1], [31, 8, 13, 1], [59, 17, 8, 1], [51, -8, 11, 0.8], [35, -15, 6, 0.8],
-  [-17, -21, 11, 0.8], [-39, -24, 7, 0.9], [-57, 18, 21, 0.85], [-45, 40, 14, 0.7], [-30, -3, 13, 0.7], [0, 56, 7, 0.5], [12, 2, 7, 0.4],
-].map(([x, y, r, dark]) => {
-  const [a, u] = [(x * Math.PI) / 180, (y * Math.PI) / 180]
-  return `  dark = max(dark, ${dark.toFixed(2)} * smoothstep(${Math.cos(((r * 1.35) * Math.PI) / 180).toFixed(5)}, ${Math.cos(((r * 0.7) * Math.PI) / 180).toFixed(5)}, dot(n, ${list([Math.cos(u) * Math.sin(a), Math.sin(u), Math.cos(u) * Math.cos(a)])}) + wobble));`
-}).join('\n')
+/** The moon's own north, near enough: it leans 1.5 degrees from the pole of the Earth's path. */
+const MOON_NORTH = fromSphere(270, 66.56)
+/** Only the shader that draws the sky itself needs the pictures. These units are free then: whoever else uses them binds their own again. */
+const [GALAXY, MOON] = [1, 5]
 
 const MOON_SIZE = 0.00452
 
@@ -84,16 +74,16 @@ vec3 developed(vec3 c) {
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }`
 
-/** Needs `vec3 sky(vec3)` before it; defines beyond() and finish(). */
+/** Needs `vec3 sky(vec3)` before it; defines beyond() and finish(). The Milky Way and the moon are there only where DOME is defined. */
 export const BODIES = /* glsl */ `
 uniform vec3 uSunAt;
 uniform vec3 uSunDisc;
 uniform float uSquash;     // how much the air flattens the sun
 uniform vec3 uMoonAt;
-uniform vec3 uMoonUp;      // towards the pole star, across the moon's face
+uniform vec3 uMoonUp;      // towards the moon's own north, across its face
 uniform vec3 uMoonFace;
 uniform mat3 uAmongStars;  // from here to directions among the stars
-uniform float uMilky;
+uniform vec2 uMilky;       // strength, and how dark the night is
 uniform float uBlind;
 uniform float uPixel;
 
@@ -111,18 +101,23 @@ float grain3(vec3 p) {
   return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
 }
 
-/** The glow of the galaxy's faint stars, with the dust that splits it in two. */
-float milkyWay(vec3 d) {
+/** Light left after crossing the air, with blue lost first, as on a clear night at sea. */
+vec3 leftOver(float up) {
+  float air = 1.0 / (max(up, 0.0) + 0.025 * exp(-11.0 * max(up, 0.0)));
+  return exp(-0.921 * vec3(0.09, 0.14, 0.24) * (air - 1.0));
+}
+
+#ifdef DOME
+uniform sampler2D uGalaxyMap;
+uniform sampler2D uMoonMap;
+/** The glow of all stars too faint to be seen one by one, as measured. */
+vec3 galaxy(vec3 d) {
   vec3 e = uAmongStars * d;
-  float off = dot(e, ${list(POLE)});
-  if (abs(off) > 0.62) return 0.0;
-  float inward = dot(e, ${list(CENTRE)});
-  float clouds = 0.55 * grain3(e * 7.0) + 0.3 * grain3(e * 17.0) + 0.15 * grain3(e * 41.0);
-  float wide = mix(0.13, 0.21, smoothstep(0.0, 1.0, inward));
-  float band = exp(-off * off / (wide * wide)) * mix(0.32, 1.0, smoothstep(-0.6, 1.0, inward)) * (0.25 + 1.5 * clouds * clouds);
-  float bulge = 0.4 * exp(-(1.0 - inward) / 0.03);
-  float rift = smoothstep(0.05, 0.6, inward) * exp(-pow((off - 0.015 - 0.09 * (clouds - 0.5)) / 0.05, 2.0)) * smoothstep(0.2, 0.75, clouds);
-  return (band + bulge) * (1.0 - 0.6 * rift);
+  vec2 at = vec2(0.5 - atan(e.y, e.x) / 6.28318530718, 0.5 - asin(clamp(e.z, -1.0, 1.0)) / 3.14159265359);
+  vec3 c = textureLod(uGalaxyMap, at, max(0.0, log2(uPixel * float(textureSize(uGalaxyMap, 0).x) / 6.2832))).rgb;
+  c = pow(c, vec3(2.5)) * 1.2;
+  // Eyes see hardly any colour in anything so faint.
+  return mix(vec3(dot(c, vec3(0.25, 0.55, 0.20))) * vec3(0.95, 0.98, 1.0), c, 0.2);
 }
 
 vec3 moon(vec3 d) {
@@ -131,22 +126,29 @@ vec3 moon(vec3 d) {
   float r = length(p);
   float rim = uPixel / ${MOON_SIZE};
   if (dot(d, uMoonAt) < 0.0 || r > 1.0 + rim) return vec3(0.0);
-  vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
+  p /= max(1.0, r + 1e-4);
+  vec3 n = vec3(p, sqrt(max(0.0, 1.0 - dot(p, p))));
   vec3 lamp = vec3(dot(uSunAt, side), dot(uSunAt, uMoonUp), -dot(uSunAt, uMoonAt));
   // Moon dust sends light back the way it came, so a full moon looks flat, not round.
   float lit = max(dot(n, lamp), 0.0);
   lit = 2.0 * lit / (lit + max(n.z, 0.05) + 1e-4);
-  float dark = 0.0;
-  float wobble = 0.05 * (grain3(n * 5.0) - 0.5) + 0.02 * (grain3(n * 13.0) - 0.5);
-${PLAINS}
-  float land = 0.92 + 0.16 * grain3(n * 9.0);
-  return uMoonFace * (min(lit, 1.15) * land * (1.0 - 0.5 * dark) + 0.006) * smoothstep(1.0 + rim, 1.0 - rim, r);
+  vec2 at = vec2(0.5 + atan(n.x, n.z) / 3.14159265359, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.14159265359);
+  vec3 land = textureLod(uMoonMap, at, max(0.0, log2(rim * 512.0 / 1.5708))).rgb;
+  land = pow(land, vec3(2.0)) * 2.1;
+  // Filling the view it would dazzle, so eyes at a telescope let less of it in.
+  float near = mix(0.42, 1.0, smoothstep(0.012, 0.15, rim));
+  return uMoonFace * near * land * (min(lit, 1.15) + 0.006) * smoothstep(1.0 + rim, 1.0 - rim, r);
 }
+#endif
 
 vec3 beyond(vec3 d) {
   vec3 c = sky(d);
-  if (uMilky > 0.002 && d.y > -0.02) c += vec3(0.92, 0.95, 1.0) * uMilky * milkyWay(d) * smoothstep(0.0, 0.45, d.y);
+#ifdef DOME
+  // Eyes make more of the difference between dark and light than a screen shows. The horizon keeps the colour of the sea.
+  c *= 1.0 - 0.45 * uMilky.y * smoothstep(0.02, 0.3, d.y);
+  if (d.y > -0.02 && uMilky.x > 0.002) c += uMilky.x * galaxy(d) * leftOver(d.y);
   c += moon(d);
+#endif
   if (dot(d, uSunAt) > 0.9998) {
     vec3 side = normalize(vec3(-uSunAt.z, 0.0, uSunAt.x));
     vec2 p = vec2(dot(d, side), dot(d, cross(side, uSunAt)) / uSquash) / 0.00465;
@@ -178,115 +180,26 @@ vec3 finish(vec3 c) {
 }
 `
 
-export function bindBodies(gl: Gl, p: Program, { heavens, sunDisc, moonFace, milky, blind, pixel }: Bodies): void {
+export function bindBodies({ gl, maps }: Context, p: Program, { heavens, sunDisc, moonFace, milky, deep, blind, pixel }: Bodies): void {
   const { moon, turn } = heavens
+  if (maps && p.at('uGalaxyMap')) {
+    bindTexture(gl, GALAXY, maps.milky)
+    bindTexture(gl, MOON, maps.moon)
+    gl.uniform1i(p.at('uGalaxyMap'), GALAXY)
+    gl.uniform1i(p.at('uMoonMap'), MOON)
+  }
   gl.uniform3fv(p.at('uSunAt'), heavens.sun)
   gl.uniform3fv(p.at('uSunDisc'), sunDisc)
   gl.uniform1f(p.at('uSquash'), Math.min(1, 1 + (lift(heavens.sunTrue + 0.25) - lift(heavens.sunTrue - 0.25)) / 0.5))
   gl.uniform3fv(p.at('uMoonAt'), moon)
-  // The stars' pole is the third column of the turn.
-  const pole: Vector = [turn[6], turn[7], turn[8]]
+  const pole = [0, 1, 2].map((row) => dot([turn[row], turn[row + 3], turn[row + 6]], MOON_NORTH)) as Vector
   const along = dot(pole, moon)
   const up = pole.map((v, i) => v - along * moon[i])
   const long = Math.hypot(...up)
   gl.uniform3f(p.at('uMoonUp'), up[0] / long, up[1] / long, up[2] / long)
   gl.uniform3fv(p.at('uMoonFace'), moonFace)
   gl.uniformMatrix3fv(p.at('uAmongStars'), true, turn)
-  gl.uniform1f(p.at('uMilky'), milky)
+  gl.uniform2f(p.at('uMilky'), milky, deep)
   gl.uniform1f(p.at('uBlind'), blind)
   gl.uniform1f(p.at('uPixel'), pixel)
-}
-
-/**
- * 5,656 real stars. Each shows if the sky behind it is dark enough to see it by: the rule links the
- * faintest visible star to the brightness of the sky (Schaefer, 1990; the short form used by Unihedron).
- */
-export function createStars(context: Context, light: Light) {
-  const { gl } = context
-  const program = createProgram(gl, /* glsl */ `
-layout(location = 0) in vec4 aStar;   // direction, magnitude
-layout(location = 1) in float aKind;  // spectral type: 0 hot and blue, 60 cool and red
-uniform mat4 uView;
-uniform vec3 uEye;
-uniform mat3 uTurn;
-uniform float uLuxPerLight;   // candelas per square metre in one unit of shown light
-uniform vec4 uDots;           // pixels to a dot, time, height of a pixel, magnification
-out vec3 vColour;
-${light.glsl.replace('gl_FragCoord.xy', 'vec2(0.0)')}
-void main() {
-  vec3 d = uTurn * aStar.xyz;
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  gl_PointSize = 1.0;
-  vColour = vec3(0.0);
-  if (d.y < 0.002 || dot(d, uMoonAt) > ${Math.cos(MOON_SIZE * 1.02).toFixed(8)}) return;
-  // Low stars shine through more air.
-  float air = 1.0 / (d.y + 0.025 * exp(-11.0 * d.y));
-  float magnitude = aStar.w + 0.2 * (air - 1.0);
-  float behind = dot(sky(d), vec3(0.2126, 0.7152, 0.0722)) * uLuxPerLight;
-  float dark = 12.58 - 1.0857 * log(max(behind, 1e-5));
-  float faintest = 7.93 - 5.0 * log(pow(10.0, 4.316 - dark / 5.0) + 1.0) / 2.302585;
-  float over = faintest - magnitude + 0.35 * log2(uDots.w);
-  if (over <= 0.0) return;
-  float id = float(gl_VertexID);
-  float restless = min(0.55, 0.07 * air);
-  float twinkle = 1.0 + restless * sin(uDots.y * (5.0 + fract(id * 0.618) * 6.0) + id) * step(0.001, uDots.y);
-  float shine = 1.0 - exp(-0.8 * over);
-  gl_PointSize = uDots.x * (2.6 + 0.8 * max(0.0, over - 3.2));
-  vec3 tint = aKind < 25.0 ? mix(vec3(0.72, 0.82, 1.0), vec3(1.0), aKind / 25.0) : mix(vec3(1.0), vec3(1.0, 0.72, 0.46), (aKind - 25.0) / 40.0);
-  vColour = tint * shine * twinkle;
-  vec4 p = uView * vec4(uEye + d * 15000.0, 1.0);
-  gl_Position = vec4(p.xy, p.w * 0.999999, p.w);
-}`, /* glsl */ `
-in vec3 vColour;
-out vec4 colour;
-void main() {
-  vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float r = dot(p, p);
-  colour = vec4(vColour * exp(-3.2 * r) * (1.0 - r * r) * step(r, 1.0), 1.0);
-}`)
-  const array = gl.createVertexArray()
-  let count = 0
-  void fetch(catalogue).then((answer) => answer.arrayBuffer()).then((buffer) => {
-    const from = new DataView(buffer)
-    count = buffer.byteLength / 6
-    const data = new Float32Array(count * 5)
-    for (let i = 0; i < count; i++) {
-      const at = fromSphere((from.getUint16(i * 6, true) / 65_536) * 360, (from.getInt16(i * 6 + 2, true) / 32_767) * 90)
-      data.set([...at, from.getUint8(i * 6 + 4) / 30 - 2, from.getUint8(i * 6 + 5)], i * 5)
-    }
-    gl.bindVertexArray(array)
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
-    gl.enableVertexAttribArray(0)
-    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0)
-    gl.enableVertexAttribArray(1)
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16)
-    gl.bindVertexArray(null)
-  }).catch(() => undefined)
-
-  return {
-    get count() {
-      return count
-    },
-    /** `candelas` is what one unit of shown light stands for; `time` is 0 to hold the stars still. */
-    draw(view: View, heavens: Heavens, candelas: number, time: number, dots: number, closer: number) {
-      if (!count) return
-      gl.enable(gl.DEPTH_TEST)
-      gl.depthMask(false)
-      gl.enable(gl.BLEND)
-      gl.blendFunc(gl.ONE, gl.ONE)
-      program.use()
-      light.bind(program)
-      gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)
-      gl.uniform3fv(program.at('uEye'), view.eye)
-      gl.uniformMatrix3fv(program.at('uTurn'), false, heavens.turn)
-      gl.uniform1f(program.at('uLuxPerLight'), candelas)
-      gl.uniform4f(program.at('uDots'), dots, time, 0, closer)
-      gl.bindVertexArray(array)
-      gl.drawArrays(gl.POINTS, 0, count)
-      gl.bindVertexArray(null)
-      gl.depthMask(true)
-      gl.disable(gl.BLEND)
-    },
-  }
 }

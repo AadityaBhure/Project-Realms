@@ -37,13 +37,15 @@ import type { Context } from './picture/gl.ts'
 import { createContext, createTimer, settled, withoutCard } from './picture/gl.ts'
 import { createPicture } from './picture/picture.ts'
 import type { Quality } from './picture/quality.ts'
+import { createGiant } from './sea/giant.ts'
 import { createOcean } from './sea/ocean.ts'
 import type { Settings } from './sea/options.ts'
 import type { Patch, View } from './sea/water.ts'
 import { lookFrom } from './sea/water.ts'
 import { createWholeSea } from './sea/whole-sea.ts'
 import { heavens, shipHours } from './sky/heavens.ts'
-import { createStars } from './sky/night.ts'
+import { loadMaps } from './sky/maps.ts'
+import { createTelescope } from './stars/telescope.ts'
 import type { More } from './sound/ears.ts'
 import { createEars } from './sound/ears.ts'
 import { createArrival } from './visit/arrival.ts'
@@ -51,8 +53,8 @@ import { createGuide } from './visit/guide.ts'
 import { keepJourney, lastJourney, today, welcome } from './visit/journey.ts'
 import { createWeather } from './weather/weather.ts'
 import { tuningOf } from './world/fine.ts'
-import { createWorld } from './world/world.ts'
-import { READY, SWELLS } from './world/worlds.ts'
+import { createWorld, forgetLink } from './world/world.ts'
+import { READY, rescue, SWELLS, worldFrom } from './world/worlds.ts'
 
 async function start(page: Page, context: Context) {
   const { canvas, board } = page
@@ -70,11 +72,17 @@ async function start(page: Page, context: Context) {
   /** Where the last visit ended, if there was one, and the world to begin with. */
   const last = lastJourney()
   const slow = withoutCard()
-  const first = last?.world ?? READY[0]
+  /** A world that someone sent. */
+  const sent = worldFrom(location.hash)
+  const saved = sent && last ? rescue(last.world) : null
+  const first = sent ?? last?.world ?? READY[0]
   const graphics = createGraphics(draws, slow)
   const { quality } = graphics
   const timer = createTimer(gl)
-  const weather = createWeather(context, { ...first, swell: SWELLS[first.swell][0], tuning: tuningOf(first.fine ?? {}), newcomer: !last })
+  /** Large pictures are handed to the graphics card once all shaders are made. */
+  let made = () => {}
+  context.maps = loadMaps(gl, phone ? 2048 : 4096, new Promise<void>((done) => (made = done)))
+  const weather = createWeather(context, { ...first, swell: SWELLS[first.swell][0], tuning: tuningOf(first.fine ?? {}), newcomer: !last && !sent })
   const picture = createPicture(context, weather.sky, quality)
   const magic = createMagic(context, picture.light, first.magic)
   const music = createMusic()
@@ -100,7 +108,6 @@ async function start(page: Page, context: Context) {
   let waves = quality.waves
   let surface = createOcean(context, state, { resolution: waves })
   const sea = createWholeSea(context, timer, quality)
-  const stars = createStars(context, picture.starlight)
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // ---------------------------------------------------------------- someone on board, and all there is to do
@@ -135,7 +142,7 @@ async function start(page: Page, context: Context) {
   const pastimes = createPastimes(context, bench, hands, probes, () => weather.name)
   const fishing = createFishing(context, bench, hands, pastimes.kitchen, weather.landed)
   const finds = createFinds(context, shore, bench, hands, {
-    full: () => fishing.holding || pastimes.holding, note: pastimes.note, splash: weather.splash, sight: () => weather.now.sight,
+    full: () => fishing.holding || pastimes.holding, note: pastimes.note, splash: weather.splash, sight: () => weather.now.sight, latitude: () => world.own.place.latitude,
   }, last?.found ?? { begins: body.heading, met: [], letters: [] })
   const overboard = createOverboard(context, bench, hands, {
     full: () => fishing.holding || pastimes.holding,
@@ -146,9 +153,12 @@ async function start(page: Page, context: Context) {
     clear: finds.clear,
     drips: weather.drips,
   })
+  const telescope = createTelescope(context, picture.starlight, bench, {
+    time: () => world.pass(0), place: world.own.place, hidden: () => picture.clouds.hidden, note: pastimes.note, still,
+  })
   gadgets.push(...pastimes.gadgets)
   // The last is asked first: whoever swims can do nothing else.
-  for (const use of [music.use(bench, hands), pastimes.use, fishing.use, finds.use, overboard.use]) hands.add(use)
+  for (const use of [music.use(bench, hands), pastimes.use, fishing.use, finds.use, telescope.use, overboard.use]) hands.add(use)
   heard.push(weather.sounds, magic.sounds, pastimes.sounds, fishing.sounds, finds.sounds, overboard.sounds)
   for (const it of [fishing, pastimes, finds, overboard]) it.prepare()
 
@@ -176,15 +186,24 @@ async function start(page: Page, context: Context) {
   const input = createInput(page, bench, hands, {
     view: () => view,
     aboard: ship.back,
-    key: (code) => volume.key(code) || world.key(code),
+    key(code) {
+      if (code === 'KeyG') giant.call()
+      return code === 'KeyG' || volume.key(code) || world.key(code)
+    },
     boards() {
       arrival.goes()
+      if (sent) forgetLink()
       page.left.remove()
       page.anew.remove()
       page.panel.open = !phone
     },
   })
   const guide = createGuide(bench, finds.nearest, () => input.refused)
+
+  const giant = createGiant({
+    surface: () => surface, state, body, yaw: () => body.heading + person.yaw, water: bench.water, say: world.say,
+    passed: (high) => pastimes.note(`Rode over a giant wave, ${Math.round(high)} metres from trough to crest.`),
+  })
 
   // How far she has come, and everything else that the next visit goes on with.
   let sailed = last?.sailed ?? 0
@@ -207,7 +226,7 @@ async function start(page: Page, context: Context) {
   world.controls(page, graphics.controls, (more) => {
     finds.controls(page.tools, more)
     for (const it of [picture, fishing, pastimes, overboard, ears]) it.controls(more)
-  })
+  }, giant.call)
   const buttons = page.buttons([['', volume.turn], ['Back to where you came aboard', things.restart], ['Put everything back', hands.tidy], ['Show the introduction', guide.again], ['Start a new journey', () => {}]])
   volume.button = buttons[0]
   for (const button of [buttons[4], page.anew]) page.sure(button, 'Forget this journey?', startOver)
@@ -215,7 +234,7 @@ async function start(page: Page, context: Context) {
     page.keys([['Drag', 'look around'], ['Tap', 'use what you tap']])
     page.tools.note('Walking needs a keyboard. On this device you can look around and use what is in reach.')
   } else {
-    page.keys([['W A S D', 'walk'], ['Shift', 'walk faster'], ['Mouse', 'look around'], ['Click or E', 'use what you look at'], ...hands.keys, ['Space', 'get up, or let go'], ['M', 'sound on or off'], ...world.keys, ['Esc', 'free the mouse']])
+    page.keys([['W A S D', 'walk'], ['Shift', 'walk faster'], ['Mouse', 'look around'], ['Click or E', 'use what you look at'], ...hands.keys, ['Space', 'get up, or let go'], ['M', 'sound on or off'], ...world.keys, ['G', 'sends a giant wave'], ['Esc', 'free the mouse']])
     page.tools.note('At the wheel, with the engines started:')
     page.keys([['W S', 'both engines, ahead or astern'], ['A D', 'steer'], ['Shift + A D', 'one engine ahead, one astern: turn on the spot'], ['H', 'autopilot holds this heading']])
   }
@@ -293,6 +312,7 @@ async function start(page: Page, context: Context) {
       },
     }
     world.step(dt)
+    giant.step(t)
     picture.tell(t, body.y)
     timer.measure('clouds', () => weather.step(picture.clouds, moment, bench))
     magic.step(moment, bench)
@@ -305,23 +325,31 @@ async function start(page: Page, context: Context) {
     timer.measure('sea', () => surface.step(t, dt))
     let patch: Patch | null = null
     if (trail && dt > 0) timer.measure('wake', () => (patch = trail!.step(dt, state)))
-    timer.measure('shadow', () => ship.castShadow(things.eye))
+    timer.measure('shadow', () => {
+      ship.castShadow(things.eye)
+      finds.castShadow(now.sunHeight > -0.3 ? now.sun : now.moon)
+    })
 
-    // Solid things first, then water and sky, then all that is seen through.
+    // Solid things first, then water and sky, then all that is seen through. Mast and wheelhouse would hide half of the
+    // sky from the telescope, so while it looks up they are left out.
+    const aloft = !look && person.doing === 'scope' && person.pitch > 0.03
     sea.draw(surface, state, view, t, dt, {
-      patch,
+      patch, water: own.water,
       before() {
-        ship.draw(view, input.target?.act ? input.target.part ?? `part-${input.target.name}` : null)
+        if (!aloft) ship.draw(view, input.target?.act ? input.target.part ?? `part-${input.target.name}` : null)
         finds.solid(view)
       },
       after() {
-        stars.draw(view, now, picture.sky.candelas / Math.max(1e-3, own.stars), still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
+        telescope.draw(view, picture.sky.candelas / Math.max(1e-3, own.stars), t, ratio, look ? 1 : person.doing === 'scope' ? person.closer : Math.max(1, hands.closer ?? 1), dt)
         finds.air(view)
-        pastimes.draw(view)
-        fishing.draw(view)
+        if (!aloft) {
+          pastimes.draw(view)
+          fishing.draw(view)
+        }
         weather.draw(view, t, dt)
         magic.draw(view, t)
         overboard.draw(view, dt)
+        if (aloft) return
         ship.drawGlass(view)
         finds.held(view)
       },
@@ -342,6 +370,7 @@ async function start(page: Page, context: Context) {
       waves = to.waves
       surface.dispose()
       surface = createOcean(context, state, { resolution: waves })
+      giant?.again()
     }
     if (to.wake) trail ??= createTrail(context, bench)
     else {
@@ -377,12 +406,15 @@ async function start(page: Page, context: Context) {
   sea.prepare(surface)
   const asked = performance.now()
   await settled(gl, (share) => (board.textContent = share ? `Getting the light ready, ${Math.floor(share * 100)}%` : `Getting the light ready${performance.now() - asked > 5000 ? ', a few seconds more' : ''}`))
+  made()
+  telescope.load()
   finds.rise()
   board.disabled = false
   board.textContent = last ? 'Go back on board' : phone ? 'Look around' : 'Step aboard'
-  if (last) {
-    page.left.textContent = welcome(last, distance)
-    page.left.hidden = page.anew.hidden = false
+  if (last || sent) {
+    page.left.textContent = [sent && `You were sent a world: “${sent.name}”.`, last && welcome(last, distance), saved && `Your own world is kept as “${saved}”.`].filter(Boolean).join(' ')
+    page.left.hidden = false
+    page.anew.hidden = !last
   }
   if (slow) {
     page.left.textContent = 'Adrift will be very slow here, because the browser draws without a graphics card. Look for hardware or graphics acceleration in its settings and switch it on.'

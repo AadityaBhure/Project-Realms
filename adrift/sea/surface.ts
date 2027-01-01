@@ -2,6 +2,7 @@
 
 import type { Program } from '../picture/gl.ts'
 import type { SeaState } from './spectrum.ts'
+import type { Gathering } from './waves.ts'
 
 export interface Surface {
   /**
@@ -17,6 +18,8 @@ export interface Surface {
   step(t: number, dt: number): void
   bind(program: Program, unit: number, sharp: number): void
   setState(state: SeaState, seconds: number): void
+  /** Lets a giant wave gather. Its crest passes one place at one time. */
+  send(wave: Gathering): void
   /** Finishes a slow change within this many seconds. */
   hurry(seconds: number): void
   /** Whether to read the waves less sharply at a slant, which is much of the work on weak graphics. */

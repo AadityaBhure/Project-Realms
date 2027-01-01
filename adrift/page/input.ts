@@ -54,7 +54,8 @@ export function createInput({ canvas, board }: Page, { things, body, sounds }: B
   }
   function look(dx: number, dy: number) {
     person.yaw -= dx
-    person.pitch = Math.min(1.45, Math.max(-1.45, person.pitch - dy))
+    // The telescope looks straight up, too.
+    person.pitch = Math.min(person.doing === 'scope' ? 1.565 : 1.45, Math.max(-1.45, person.pitch - dy))
   }
   function use() {
     if (target?.act) used++
@@ -125,7 +126,7 @@ export function createInput({ canvas, board }: Page, { things, body, sounds }: B
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
     if (hands.wheel(-Math.sign(e.deltaY))) return
-    if (person.doing === 'scope') person.closer = Math.min(40, Math.max(3, person.closer * Math.exp(-e.deltaY * 0.0014)))
+    if (person.doing === 'scope') person.closer = Math.min(person.zooms[1], Math.max(person.zooms[0], person.closer * Math.exp(-e.deltaY * 0.002)))
   }, { passive: false })
 
   const share = (e: PointerEvent): [number, number] => [(e.clientX / canvas.clientWidth) * 2 - 1, 1 - (e.clientY / canvas.clientHeight) * 2]

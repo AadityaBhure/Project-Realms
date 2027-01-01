@@ -3,8 +3,23 @@
 import type { Heavens, Place } from './heavens.ts'
 import { dot, heavens, next, shipHours } from './heavens.ts'
 
-/** Where Adrift is. */
-export const HOME: Place = { name: 'Arabian Sea', latitude: 18, longitude: 69 }
+/** A sea to be on. The sun, the moon and the stars go over it as they really do there. */
+export interface Sea extends Place {
+  slug: string
+  /** Its own colour, beside that of the first: clear and empty water is blue, and water full of life is green. */
+  water: [number, number, number]
+  /** The swell that usually runs there, as a place in `SWELLS`. */
+  swell: number
+}
+export const SEAS: Sea[] = [
+  { slug: 'arabian-sea', name: 'Arabian Sea', latitude: 18, longitude: 69, water: [1, 1, 1], swell: 0 },
+  { slug: 'north-atlantic', name: 'North Atlantic', latitude: 48, longitude: -30, water: [1.15, 0.92, 0.74], swell: 0 },
+  { slug: 'pacific', name: 'Pacific, on the equator', latitude: 0, longitude: -140, water: [0.72, 0.98, 1.3], swell: 2 },
+  { slug: 'norwegian-sea', name: 'Norwegian Sea, Arctic', latitude: 70, longitude: 8, water: [1.35, 1.08, 0.68], swell: 0 },
+  { slug: 'southern-ocean', name: 'Southern Ocean', latitude: -56, longitude: -40, water: [1.05, 0.86, 0.78], swell: 3 },
+]
+export const HOME = SEAS[0]
+export const seaCalled = (slug: string | undefined): Sea => SEAS.find((s) => s.slug === slug) ?? HOME
 
 const HOUR = 3_600_000
 /** Midnight, ship's time, on the day that holds this moment. */

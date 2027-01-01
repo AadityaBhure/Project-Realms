@@ -4,7 +4,8 @@
  */
 
 import { heavens, shipHours } from '../sky/heavens.ts'
-import { find, HOME, midnight, MOMENTS } from '../sky/moments.ts'
+import type { Sea } from '../sky/moments.ts'
+import { find, HOME, midnight, MOMENTS, SEAS, seaCalled } from '../sky/moments.ts'
 import { WEATHERS } from '../weather/weathers.ts'
 import type { Place } from '../sky/heavens.ts'
 import type { Bench } from '../bench.ts'
@@ -20,11 +21,13 @@ import { createClock, DAY, FASTEST, PACES } from './clock.ts'
 import type { Changes } from './fine.ts'
 import { ALL, of, tuningOf } from './fine.ts'
 import type { World } from './worlds.ts'
-import { keep, kept, MOST, READY, SWELLS } from './worlds.ts'
+import { keep, kept, linkTo, MOST, READY, SWELLS, worldFrom } from './worlds.ts'
 
 const HOUR = 3_600_000
-/** Where on Earth. Someone may sail her north or south. */
+/** Where on Earth. It glides to another sea, so that the sun does not jump. */
 const place: Place = { ...HOME }
+/** Seconds that this takes. */
+const GLIDES = 4
 /** Seconds that the weather takes to become that of another world. */
 const TURNS = 14
 
@@ -38,10 +41,16 @@ function speed(pace: number): string {
 }
 const percent = (part: number) => `${Math.round(part * 100)}%`
 
+/** Once a link has brought its world, it goes, so that reloading the page goes on with the journey. */
+export const forgetLink = () => history.replaceState(null, '', location.pathname + location.search)
+
 /** `first` is the world to begin with. Its weather and magic are there already. */
 export function createWorld(weather: Weathering, magic: Magic, picture: Picture, ears: Ears, { things, afloat }: Bench, first: World) {
   const clock = createClock(first.pace)
-  const moment = ({ at }: World) => (typeof at === 'number' ? at : find(MOMENTS.find((m) => m.name === at)!, Date.now(), place))
+  let sea = seaCalled(first.sea)
+  const north = (changes: Changes = {}, { latitude }: Sea = sea) => changes['own.latitude'] ?? latitude
+  Object.assign(place, { name: sea.name, longitude: sea.longitude, latitude: north(first.fine) })
+  const moment = ({ at, fine: changes }: World) => (typeof at === 'number' ? at : find(MOMENTS.find((m) => m.name === at)!, Date.now(), { ...sea, latitude: north(changes) }))
   let time = moment(first)
   let { swell } = first
   let mine = kept()
@@ -50,7 +59,21 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
   let refresh = () => {}
   let fine: Changes = first.fine ?? {}
   /** What is read in every picture: where on Earth, how wide the eyes see, and shares of the usual brightness and pace. */
-  const own = { place, wide: 0.76, lamps: 1, stars: 1, pace: 1 }
+  const own = { place, water: [...sea.water], wide: 0.76, lamps: 1, stars: 1, pace: 1 }
+  /** Goes to another sea. The hour on board stays the same, and the weather comes along. */
+  function sailTo(to: Sea) {
+    if (to === sea) return
+    const by = ((place.longitude - to.longitude) / 15) * HOUR
+    time += by
+    clock.shift(by)
+    sea = to
+    Object.assign(place, { name: to.name, longitude: to.longitude })
+  }
+  function glide(dt: number) {
+    const [to, most] = [north(fine), 1 - Math.exp((-3 * dt) / GLIDES)]
+    place.latitude = Math.abs(to - place.latitude) < 0.05 ? to : place.latitude + (to - place.latitude) * most
+    sea.water.forEach((v, i) => (own.water[i] += (v - own.water[i]) * most))
+  }
 
   const tuning = () => tuningOf(fine)
   /** Sends what was changed to where it belongs. The weather is told apart, since it turns slowly. */
@@ -61,9 +84,9 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     else if (what === 'quality') picture.fix(fine['quality.share'], fine['quality.level'])
     else if (what === 'boat') afloat.power = fine['boat.power'] ?? 1
     else if (what === 'own') {
-      const { latitude, ...rest } = of(fine, 'own', true)
+      const rest = of(fine, 'own', true) as Record<string, unknown>
+      delete rest.latitude
       Object.assign(own, rest)
-      place.latitude = latitude
     }
   }
   const applyAll = () => ['magic', 'look', 'sound', 'boat', 'own'].forEach(apply)
@@ -85,6 +108,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     // What the device can draw is no part of a world.
     fine = { ...world.fine, ...Object.fromEntries(Object.entries(fine).filter(([key]) => key.startsWith('quality.'))) }
     applyAll()
+    sailTo(seaCalled(world.sea))
     clock.pace = world.pace
     clock.goTo(moment(world))
     swell = world.swell
@@ -94,7 +118,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     refresh()
   }
   const now = (name: string): World => ({
-    name, at: Math.round(time), pace: clock.pace, weather: WEATHERS[weather.now.weather].name, alone: weather.now.alone, swell, magic: magic.wanted,
+    name, sea: sea.slug, at: Math.round(time), pace: clock.pace, weather: WEATHERS[weather.now.weather].name, alone: weather.now.alone, swell, magic: magic.wanted,
     lamps: [things.lights.cabin, things.lights.deck, things.lights.nav],
     fine: Object.fromEntries(Object.entries(fine).filter(([key]) => !key.startsWith('quality.'))),
   })
@@ -115,6 +139,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     if (key === 'air.swell') return rolls[0]
     if (key === 'air.period') return rolls[1]
     if (what === 'air') return here[name as 'wind']
+    if (key === 'own.latitude') return place.latitude
     if (key === 'quality.share') return picture.drawn
     if (key === 'quality.level') return picture.level
     return ALL.get(key)!.usual!
@@ -123,7 +148,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
   const dayOfYear = () => Math.floor((shipDay().getTime() - Date.UTC(shipDay().getUTCFullYear(), 0, 1)) / DAY) + 1
 
   /** `graphics` adds its choice, and `others` puts what is seldom changed under More. */
-  function controls({ form, tools }: Page, graphics: (tools: Tools) => void, others: (tools: Tools) => void) {
+  function controls({ form, tools, buttons }: Page, graphics: (tools: Tools) => void, others: (tools: Tools) => void, giant: () => void) {
     const chosen = tools.choice('World', [], 0, (i) => {
       const world = [...READY, ...mine][i - 1]
       if (world) enter(world)
@@ -191,8 +216,21 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       store()
       name.blur()
     })
-    row.append(name, button('Save', store), forget)
-    chosen.parentElement!.after(row, about)
+    const sent = Object.assign(document.createElement('input'), { type: 'text', readOnly: true, hidden: true })
+    sent.setAttribute('aria-label', 'Link to this world')
+    function share() {
+      const link = linkTo(now(name.value.trim() || [...READY, ...mine][at - 1]?.name || `${clockFace(shipHours(time, place.longitude))}, ${weather.name.toLowerCase()}`), location.origin + location.pathname)
+      sent.hidden = true
+      navigator.clipboard.writeText(link).then(() => {
+        about.textContent = 'The link is copied. Whoever opens it comes aboard a boat of their own in this world.'
+      }, () => {
+        // The browser does not let the page copy, so it can be done by hand.
+        about.textContent = 'Copy this link:'
+        Object.assign(sent, { value: link, hidden: false }).select()
+      })
+    }
+    row.append(name, button('Save', store), button('Copy link', share), forget)
+    chosen.parentElement!.after(row, about, sent)
     list()
 
     function slider(label: string, most: number, act: (value: number) => void) {
@@ -207,6 +245,15 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       form.append(box)
       return { input, output }
     }
+    const where = tools.choice('Sea', SEAS.map((s) => s.name), SEAS.indexOf(sea), (i) => {
+      const to = SEAS[i]
+      if (to === sea) return
+      delete fine['own.latitude']
+      sailTo(to)
+      roll(to.swell)
+      changed()
+    })
+    const season = tools.note()
     const hour = slider('Time', 23.99, (h) => {
       clock.goTo(midnight(time, place.longitude) + h * HOUR, true)
       changed()
@@ -218,7 +265,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     // For a speed that was set under Advanced.
     pace.add(Object.assign(new Option('At your own speed'), { disabled: true, hidden: true }))
     const jump = tools.choice('Go to', ['Choose a moment', ...MOMENTS.map((m) => m.name)], 0, (i) => {
-      if (i) clock.goTo(find(MOMENTS[i - 1], time, place))
+      if (i) clock.goTo(find(MOMENTS[i - 1], time, { ...place, latitude: north(fine) }))
       jump.selectedIndex = 0
       changed()
     })
@@ -233,13 +280,17 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
         changed()
       }),
     }, under)
-    const waves = tools.choice('Swell', SWELLS.map(([, text]) => text), swell, (i) => {
+    function roll(i: number) {
       swell = i
       delete fine['air.swell']
       delete fine['air.period']
       weather.set({ swell: SWELLS[i][0], tuning: tuning() })
+    }
+    const waves = tools.choice('Swell', SWELLS.map(([, text]) => text), swell, (i) => {
+      roll(i)
       changed()
     })
+    buttons([['Send a giant wave', giant]])
     const spell = slider('Magic', 1, (part) => {
       magic.set(part)
       changed()
@@ -298,6 +349,7 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       pace.selectedIndex = known < 0 ? PACES.length : known
       advanced.write()
       waves.selectedIndex = swell
+      where.selectedIndex = SEAS.indexOf(sea)
     }
     let shown = ''
     let since = 0
@@ -308,11 +360,24 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
       }
       const h = shipHours(time, place.longitude)
       const text = clockFace(h)
-      if (text === shown) return
-      shown = hour.output.textContent = text
+      if (text + sea.slug === shown) return
+      const [noon, night] = [12, 0].map((at) => heavens(midnight(time, place.longitude) + at * HOUR, place).sunHeight)
+      season.textContent = noon < 0 ? 'At this time of the year the sun does not rise here.' : night > 0 ? 'At this time of the year the sun does not set here.' : ''
+      hour.output.textContent = text
+      shown = text + sea.slug
       if (document.activeElement !== hour.input) hour.input.value = String(h)
       day.hidden = !magic.wanted || magic.much > 0.02
     }
+    // A link that is opened while the page is there already.
+    window.addEventListener('hashchange', () => {
+      const world = worldFrom(location.hash)
+      if (!world) return
+      forgetLink()
+      at = 0
+      list()
+      enter(world)
+      say(`You are in “${world.name}” now`)
+    })
     refresh()
   }
   let tick = () => {}
@@ -327,11 +392,12 @@ export function createWorld(weather: Weathering, magic: Magic, picture: Picture,
     /** Before each picture. */
     step(dt: number) {
       const { cover, sight } = weather.now
+      glide(dt)
       magic.air(cover, sight)
       if (left > 0 && (left -= dt) <= 0) note.hidden = true
       tick()
     },
-    controls,
+    controls, say,
     key(code: string): boolean {
       if (code === 'KeyP') pause()
       else if (code === 'KeyV') {

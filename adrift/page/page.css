@@ -174,6 +174,7 @@ form select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-block: 0.25rem 0.875rem;
 }
 
 .buttons button {
@@ -294,6 +295,140 @@ select:focus-visible {
 .helm {
   bottom: max(0.75rem, env(safe-area-inset-bottom));
   font-variant-numeric: tabular-nums;
+}
+
+/* Looking through the telescope: a round view, and beside it what is in its middle. */
+.eyepiece {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(84vh, 94vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 200vmax #020405, inset 0 0 2.5rem 0.6rem rgb(2 4 5 / 85%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.over {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sighted,
+.finder {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 1rem;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: 0;
+}
+
+.sighted h2,
+.sighted p,
+.finder p {
+  margin: 0 0 0.35rem;
+  font-size: 0.9375rem;
+}
+
+.sighted h2 {
+  font-size: 1.25rem;
+}
+
+.sighted h2:empty,
+.sighted p:empty,
+.finder p:empty {
+  display: none;
+}
+
+.sighted .sighted__hint,
+.finder .sighted__hint {
+  margin: 0.6rem 0 0;
+  color: #c3d0d2;
+}
+
+.sighted button {
+  min-height: 2.25rem;
+  margin-top: 0.6rem;
+  padding: 0 0.8rem;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 3px;
+  background: rgb(16 28 33 / 82%);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.locked .sighted button {
+  display: none;
+}
+
+.finder {
+  padding: 0.9rem;
+  border-radius: 3px;
+  background: rgb(16 28 33 / 92%);
+}
+
+.finder label {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+}
+
+.finder input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.finder p {
+  margin-top: 0.6rem;
+}
+
+.finder ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finder li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.finder li button span + span {
+  color: #c3d0d2;
+}
+
+.finder li .chosen {
+  background: rgb(255 255 255 / 14%);
+}
+
+.eyepiece[hidden],
+.over[hidden],
+.sighted[hidden],
+.finder[hidden] {
+  display: none;
 }
 
 .arrive {

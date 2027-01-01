@@ -29,7 +29,7 @@ export interface Heavens {
   growing: boolean
   /** Sunlight falling on the sea from the moon, as a share of the sun's own. */
   moonlight: number
-  /** Turns directions among the stars into directions here, column by column. */
+  /** Turns directions among the stars, as they stood in 2000, into directions here, column by column. */
   turn: Float32Array
 }
 
@@ -38,7 +38,7 @@ const sin = (degrees: number) => Math.sin(degrees * RAD)
 const cos = (degrees: number) => Math.cos(degrees * RAD)
 const DAY = 86_400_000
 /** Days since noon on 1 January 2000, from a time in milliseconds. */
-const days = (time: number) => time / DAY - 10_957.5
+export const days = (time: number) => time / DAY - 10_957.5
 
 export const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (v: Vector): Vector => {
@@ -58,6 +58,25 @@ export function lift(height: number): number {
   return height > -1 ? lifted : EDGE * Math.max(0, 1 - (-1 - height) / 3)
 }
 const EDGE = 1.02 / Math.tan((-1 + 10.3 / 4.11) * RAD) / 60
+
+/** Turns directions as they stood in 2000 into today's, column by column: the Earth's axis slowly circles. */
+export function precession(d: number): Float32Array {
+  const T = d / 36_525
+  const [zeta, z, theta] = [0.6406161 * T, 0.6406161 * T, 0.556753 * T]
+  const [cx, sx, cz, sz, ct, st] = [cos(zeta), sin(zeta), cos(z), sin(z), cos(theta), sin(theta)]
+  return new Float32Array([
+    cx * ct * cz - sx * sz, cx * ct * sz + sx * cz, cx * st,
+    -sx * ct * cz - cx * sz, -sx * ct * sz + cx * cz, -sx * st,
+    -st * cz, -st * sz, ct,
+  ])
+}
+
+/** Both given column by column. */
+export function times(a: Float32Array, b: Float32Array): Float32Array {
+  const c = new Float32Array(9)
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c[i * 3 + j] = a[j] * b[i * 3] + a[3 + j] * b[i * 3 + 1] + a[6 + j] * b[i * 3 + 2]
+  return c
+}
 
 export function heavens(time: number, { latitude, longitude }: Pick<Place, 'latitude' | 'longitude'>): Heavens {
   const d = days(time)
@@ -104,7 +123,7 @@ export function heavens(time: number, { latitude, longitude }: Pick<Place, 'lati
     lit: (1 + cos(phase)) / 2,
     growing: (((moonAlong - sunAlong) % 360) + 360) % 360 < 180,
     moonlight: 10 ** (-0.4 * (magnitude + 26.74)),
-    turn: new Float32Array([east[0], up[0], south[0], east[1], up[1], south[1], east[2], up[2], south[2]]),
+    turn: times(new Float32Array([east[0], up[0], south[0], east[1], up[1], south[1], east[2], up[2], south[2]]), precession(d)),
   }
 }
 

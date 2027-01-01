@@ -121,7 +121,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   const mug = { at: [...model.parts.find((p) => p.name === 'part-mug')!.at] as Vector, held: false, tea: 0, what: 'tea' as 'tea' | 'coffee' }
 
   type Doing = 'walk' | 'seat' | 'helm' | 'scope' | 'swim'
-  const person = { doing: 'walk' as Doing, where: '', yaw: 0, pitch: -0.05, closer: 1 }
+  const person = { doing: 'walk' as Doing, where: '', yaw: 0, pitch: -0.05, closer: 1, zooms: [3, 40] as [number, number] }
   /** Eyes move smoothly from where they were when someone sits, stands or climbs. */
   let glide: { from: Vector; done: number; secs: number } | null = null
   let eye: Vector = [0, 0, 0]

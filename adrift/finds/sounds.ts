@@ -5,7 +5,7 @@ import { plop } from '../fishing/sounds.ts'
 import type { More, Stand } from '../sound/ears.ts'
 import { breath, ring } from '../sound/struck.ts'
 
-const LOUD = { surf: 0.55, fog: 0.5, answer: 0.5, dolphin: 0.42, paper: 0.3, bottle: 0.4 }
+const LOUD = { engine: 0.34, surf: 0.55, fog: 0.5, answer: 0.5, dolphin: 0.42, paper: 0.3, bottle: 0.4 }
 
 /** Waves that run up rocks one after the other and drain off them, as a loop of eleven seconds. */
 export function surf(rate: number): Float32Array {
@@ -19,6 +19,20 @@ export function surf(rate: number): Float32Array {
   const [n, m] = [Math.floor(secs * rate), Math.floor(over * rate)]
   const out = raw.slice(0, n)
   for (let i = 0; i < m; i++) out[i] = raw[i] * Math.sqrt(i / m) + raw[n + i] * Math.sqrt(1 - i / m)
+  return out
+}
+/** A slow diesel heard over water: soft thumps, no two alike, as a loop of six seconds. */
+export function thumps(rate: number): Float32Array {
+  const [secs, beats] = [6, 33]
+  const out = new Float32Array(Math.floor(secs * rate))
+  for (let k = 0; k < beats; k++) {
+    const [from, hard, pitch] = [((k + 0.06 * Math.sin(k * 5.1)) * secs) / beats, 0.75 + 0.25 * Math.sin(k * 2.4 + 1), 58 + 5 * Math.sin(k * 1.7)]
+    for (let i = 0; i < rate * 0.3; i++) {
+      const t = i / rate
+      const swell = Math.min(1, t / 0.014) * Math.exp(-t * 17) * hard
+      out[(Math.floor(from * rate) + i + out.length) % out.length] += 0.5 * swell * (Math.sin(2 * Math.PI * pitch * t) + 0.35 * Math.sin(2 * Math.PI * pitch * 2.02 * t + 0.6) + 0.12 * Math.sin(2 * Math.PI * pitch * 3.9 * t))
+    }
+  }
   return out
 }
 /** A deep pipe blown for three seconds, far away: its edge is lost on the way. */
@@ -68,6 +82,7 @@ function pop(rate: number): Float32Array {
 export function createFindSounds(horn: () => void) {
   let context: AudioContext | null = null
   let shore: Stand | null = null
+  let motor: Stand | null = null
   let places: Stand[] = []
   let next = 0
   const made = new Map<string, AudioBuffer>()
@@ -105,6 +120,12 @@ export function createFindSounds(horn: () => void) {
       Object.assign(from, { buffer: buffer('surf', surf), loop: true })
       from.connect(shore.gain)
       from.start()
+      motor = stand([0, 1, -20], 'out', LOUD.engine, 20)
+      motor.level = 0
+      const runs = c.createBufferSource()
+      Object.assign(runs, { buffer: buffer('thumps', thumps), loop: true })
+      runs.connect(motor.gain)
+      runs.start()
       places = Array.from({ length: 5 }, () => stand([0, 1, -20], 'out', 1, 20))
     },
     step() {},
@@ -118,6 +139,13 @@ export function createFindSounds(horn: () => void) {
       const to = at && towards(at, 45)
       if (to) shore.at = to.at
       shore.level = to && at ? to.share * Math.min(1, 0.25 + 0.45 * waves) * Math.min(1, Math.max(0, (700 - Math.hypot(...at)) / 300)) : 0
+    },
+    /** Another boat's engine, and how hard it works, 0 to 1. */
+    engine(at: Vector | null, hard: number) {
+      if (!motor) return
+      const to = at && towards(at, 38)
+      if (to) motor.at = to.at
+      motor.level = to && at ? to.share * hard * Math.min(1, Math.max(0, (420 - Math.hypot(...at)) / 200)) : 0
     },
     fog: (at: Vector) => play('fog', fogHorn, at, LOUD.fog, 700),
     answer: (at: Vector) => play('answer', answer, at, LOUD.answer, 260),
